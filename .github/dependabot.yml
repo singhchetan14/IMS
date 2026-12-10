@@ -31,3 +31,17 @@ updates:
       interval: weekly
     commit-message:
       prefix: 'chore(docker)'
+
+  - package-ecosystem: docker
+    directory: /apps/web
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(docker)'
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'chore(docker)'
