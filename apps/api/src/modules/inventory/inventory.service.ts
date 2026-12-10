@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { CreateLocationInput, RecordMovementInput, StockBalance } from '@ims/shared';
-import { and, asc, desc, eq, lt, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
 import { AppError, notFound } from '../../common/errors';
 import { DatabaseService, type Tx } from '../../db/database.service';
@@ -11,6 +11,9 @@ import { OutboxService } from '../platform';
 import { locations, stockBalances, stockMovements } from './inventory.schema';
 
 export type Location = typeof locations.$inferSelect;
+
+/** Code of the per-tenant location that holds stock between locations during a transfer. */
+export const TRANSIT_CODE = 'TRANSIT';
 export type StockMovement = typeof stockMovements.$inferSelect;
 
 export interface MovementResult {
@@ -220,6 +223,54 @@ export class InventoryService {
       meta,
     });
     return { movement, balance, replayed: false };
+  }
+
+  /** Public API for other modules: current balances of several items at one location. */
+  async balancesInTx(
+    tx: Tx,
+    locationId: string,
+    variantIds: string[],
+  ): Promise<Map<string, StockBalance>> {
+    const result = new Map<string, StockBalance>();
+    if (variantIds.length === 0) return result;
+    const rows = await tx
+      .select()
+      .from(stockBalances)
+      .where(
+        and(eq(stockBalances.locationId, locationId), inArray(stockBalances.variantId, variantIds)),
+      );
+    for (const r of rows) result.set(r.variantId, toBalance(r));
+    for (const id of variantIds) {
+      if (!result.has(id)) {
+        result.set(id, { variantId: id, locationId, onHand: 0, reserved: 0, available: 0 });
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Public API for transfers: the tenant's in-transit location (code TRANSIT), created on first
+   * use. Stock on its way between locations sits here, so totals stay exact during a transfer.
+   */
+  async transitLocationInTx(
+    tx: Tx,
+    auth: Pick<AuthUser, 'id' | 'tenantId'>,
+    meta: RequestMeta,
+  ): Promise<Location> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`transit-loc:${auth.tenantId}`}, 0))`,
+    );
+    const [existing] = await tx
+      .select()
+      .from(locations)
+      .where(and(eq(locations.type, 'in_transit'), eq(locations.code, TRANSIT_CODE)));
+    if (existing) return existing;
+    return this.createLocationInTx(
+      tx,
+      auth,
+      { code: TRANSIT_CODE, name: 'In transit', type: 'in_transit' },
+      meta,
+    );
   }
 
   /** Public API for other modules: a location of the current tenant, or null. */
