@@ -1,6 +1,7 @@
 import type { Receipt as ReceiptData } from '../api';
 import { PAYMENT_LABELS } from '../lib/basket';
 import { formatMoney } from '../lib/money';
+import { dateTimeBoth } from '../lib/dates';
 
 /** Printable receipt. Print styles in styles.css hide everything else on the page. */
 export function Receipt({ receipt }: { receipt: ReceiptData }) {
@@ -12,7 +13,7 @@ export function Receipt({ receipt }: { receipt: ReceiptData }) {
         {receipt.shop.location && <div>{receipt.shop.location}</div>}
         {receipt.shop.panNumber && <div>PAN/VAT: {receipt.shop.panNumber}</div>}
         <div>
-          {receipt.number} · {new Date(receipt.issuedAt).toLocaleString('en-NP')}
+          {receipt.number} · {dateTimeBoth(receipt.issuedAt)}
         </div>
         {receipt.customer && <div>Customer: {receipt.customer.name}</div>}
       </header>

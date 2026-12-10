@@ -1,28 +1,33 @@
 import type { Permission } from '@ims/shared';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { type MessageKey, useI18n } from '../lib/i18n';
+import { LanguageSwitch } from './LanguageSwitch';
 
 interface NavItem {
   to: string;
-  label: string;
+  label: MessageKey;
   icon: string;
   permission?: Permission;
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'Home', icon: '⌂' },
-  { to: '/sell', label: 'Sell', icon: '₨', permission: 'sales:create' },
-  { to: '/products', label: 'Products', icon: '▦', permission: 'catalog:read' },
-  { to: '/stock', label: 'Stock', icon: '▤', permission: 'inventory:read' },
-  { to: '/sales', label: 'Sales', icon: '≡', permission: 'sales:read' },
-  { to: '/customers', label: 'Customers', icon: '☺', permission: 'customers:read' },
-  { to: '/purchasing', label: 'Buying', icon: '⇩', permission: 'purchasing:read' },
-  { to: '/locations', label: 'Locations', icon: '⌖', permission: 'locations:read' },
-  { to: '/audit', label: 'Audit', icon: '✓', permission: 'audit:read' },
+  { to: '/', label: 'nav.home', icon: '⌂' },
+  { to: '/sell', label: 'nav.sell', icon: '₨', permission: 'sales:create' },
+  { to: '/products', label: 'nav.products', icon: '▦', permission: 'catalog:read' },
+  { to: '/stock', label: 'nav.stock', icon: '▤', permission: 'inventory:read' },
+  { to: '/sales', label: 'nav.sales', icon: '≡', permission: 'sales:read' },
+  { to: '/customers', label: 'nav.customers', icon: '☺', permission: 'customers:read' },
+  { to: '/purchasing', label: 'nav.purchasing', icon: '⇩', permission: 'purchasing:read' },
+  { to: '/reports', label: 'nav.reports', icon: '▥', permission: 'reports:read' },
+  { to: '/labels', label: 'nav.labels', icon: '▮', permission: 'catalog:read' },
+  { to: '/locations', label: 'nav.locations', icon: '⌖', permission: 'locations:read' },
+  { to: '/audit', label: 'nav.audit', icon: '✓', permission: 'audit:read' },
 ];
 
 export function Layout() {
   const { user, can, signOut } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const items = NAV.filter((n) => !n.permission || can(n.permission));
 
@@ -44,7 +49,7 @@ export function Layout() {
                   <span aria-hidden="true" className="nav-icon">
                     {n.icon}
                   </span>
-                  <span className="nav-label">{n.label}</span>
+                  <span className="nav-label">{t(n.label)}</span>
                 </NavLink>
               </li>
             ))}
@@ -55,6 +60,7 @@ export function Layout() {
             <strong>{user?.name}</strong>
             <span className="muted">{user?.tenantSlug}</span>
           </div>
+          <LanguageSwitch />
           <button
             type="button"
             className="btn ghost"
@@ -63,7 +69,7 @@ export function Layout() {
               navigate('/signin');
             }}
           >
-            Sign out
+            {t('action.signOut')}
           </button>
         </div>
       </aside>

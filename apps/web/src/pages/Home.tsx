@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { api, type BalanceRow, type Location, type Movement, type Style } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { Empty, ErrorNote } from '../components/ui';
 import { LOW_STOCK_THRESHOLD, reasonLabel } from './stockShared';
 
@@ -39,6 +40,7 @@ export function Home() {
           <h1>Hello, {user?.name.split(' ')[0]}</h1>
           <p className="muted">Here is what needs attention today.</p>
         </div>
+        <LanguageSwitch className="mobile-only" />
         <button
           type="button"
           className="btn ghost mobile-only"
