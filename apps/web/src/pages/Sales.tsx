@@ -10,6 +10,7 @@ import {
   type VariantSummary,
 } from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { DeviceSales } from '../components/DeviceSales';
 import { Receipt } from '../components/Receipt';
 import { Dialog, Empty, ErrorNote, Loading } from '../components/ui';
 import { PAYMENT_LABELS } from '../lib/basket';
@@ -38,6 +39,7 @@ export function Sales() {
       <header className="page-head">
         <h1>Sales</h1>
       </header>
+      <DeviceSales />
       <ErrorNote error={sales.error} />
       {sales.isPending ? (
         <Loading />

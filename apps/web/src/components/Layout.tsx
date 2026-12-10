@@ -2,7 +2,9 @@ import type { Permission } from '@ims/shared';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { type MessageKey, useI18n } from '../lib/i18n';
+import { ConnectionStatus } from './ConnectionStatus';
 import { LanguageSwitch } from './LanguageSwitch';
+import { okToSignOut } from '../offline/signOutGuard';
 
 interface NavItem {
   to: string;
@@ -68,6 +70,7 @@ export function Layout() {
             type="button"
             className="btn ghost"
             onClick={async () => {
+              if (!(await okToSignOut(user))) return;
               await signOut();
               navigate('/signin');
             }}
@@ -77,6 +80,7 @@ export function Layout() {
         </div>
       </aside>
       <main id="main" className="main" tabIndex={-1}>
+        <ConnectionStatus />
         <Outlet />
       </main>
     </div>

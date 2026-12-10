@@ -956,3 +956,58 @@ td.pos {
     border: none;
   }
 }
+
+/* Offline POS */
+.conn-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--muted, #555);
+}
+.conn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1f8a4c;
+}
+.conn-status.offline {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4e0;
+  color: #6b3d00;
+}
+.conn-status.offline .conn-dot {
+  background: #c25e00;
+}
+.badge.warn {
+  text-decoration: none;
+}
+.notice {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4e0;
+  color: #6b3d00;
+}
+.warn-text {
+  color: #8a4b00;
+}
+.attention {
+  border-left: 4px solid #c25e00;
+}
+.stack.tight {
+  gap: 2px;
+}
+.provisional {
+  font-weight: 700;
+  border: 1px dashed currentColor;
+  padding: 2px 4px;
+  margin-bottom: 4px;
+}
+@media print {
+  .conn-status {
+    display: none;
+  }
+}

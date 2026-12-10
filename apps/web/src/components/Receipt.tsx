@@ -9,6 +9,9 @@ export function Receipt({ receipt }: { receipt: ReceiptData }) {
   return (
     <article className="receipt" aria-label={`Receipt ${receipt.number}`}>
       <header className="receipt-head">
+        {receipt.provisional && (
+          <div className="provisional">PROVISIONAL: saved offline, not yet confirmed</div>
+        )}
         <strong>{receipt.shop.name}</strong>
         {receipt.shop.location && <div>{receipt.shop.location}</div>}
         {receipt.shop.panNumber && <div>PAN/VAT: {receipt.shop.panNumber}</div>}
