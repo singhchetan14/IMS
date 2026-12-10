@@ -24,6 +24,7 @@ const FRIENDLY: Partial<Record<string, string>> = {
   INSUFFICIENT_STOCK: 'There is not enough stock for this change.',
   UNAUTHENTICATED: 'Please sign in again.',
   FORBIDDEN: 'Your role does not allow this.',
+  PRECONDITION_FAILED: 'Someone else changed this item. Close, reload and try again.',
   NETWORK: 'Cannot reach the server. Check your connection.',
 };
 

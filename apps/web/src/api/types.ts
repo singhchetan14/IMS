@@ -9,6 +9,8 @@ export interface Variant {
   width: string | null;
   barcode: string | null;
   active: boolean;
+  /** Send as If-Match when editing. */
+  etag?: string;
 }
 
 export interface Style {
@@ -22,6 +24,7 @@ export interface Style {
   currency: string;
   active: boolean;
   createdAt: string;
+  etag?: string;
   variants: Variant[];
 }
 
@@ -224,4 +227,63 @@ export interface PurchaseOrder extends PurchaseOrderSummary {
   notes: string | null;
   lines: PurchaseOrderLine[];
   receipts: { id: string; createdAt: string; lines: { orderLineId: string; quantity: number }[] }[];
+}
+
+export interface LabelData {
+  variantId: string;
+  styleName: string;
+  brand: string | null;
+  sku: string;
+  color: string;
+  size: string;
+  width: string | null;
+  barcode: string | null;
+  priceMinor: number | null;
+  currency: string;
+}
+
+export interface SellThroughRow {
+  key: string;
+  styleCode: string | null;
+  styleName: string | null;
+  sku: string | null;
+  color: string | null;
+  size: string | null;
+  opening: number;
+  received: number;
+  sold: number;
+  closing: number;
+  sellThroughPercent: number | null;
+}
+
+export type AgingBucket = '0-30' | '31-60' | '61-90' | '90+';
+
+export interface AgingRow {
+  variantId: string;
+  locationId: string;
+  locationCode: string;
+  sku: string;
+  styleName: string;
+  color: string;
+  size: string;
+  onHand: number;
+  lastReceivedAt: string | null;
+  ageDays: number;
+  bucket: AgingBucket;
+}
+
+export interface StockAgingReport {
+  asOf: string;
+  rows: AgingRow[];
+  totals: Record<AgingBucket, number>;
+}
+
+export interface BrokenRunRow {
+  styleId: string;
+  styleCode: string;
+  styleName: string;
+  color: string;
+  coreSizes: string[];
+  inStock: string[];
+  missing: string[];
 }
