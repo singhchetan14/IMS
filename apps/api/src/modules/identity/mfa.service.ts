@@ -242,15 +242,13 @@ export class MfaService {
   private async replaceRecoveryCodes(tx: Tx, auth: AuthUser): Promise<string[]> {
     await this.retireRecoveryCodes(tx, auth.id);
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
-    await tx
-      .insert(mfaRecoveryCodes)
-      .values(
-        codes.map((c) => ({
-          tenantId: auth.tenantId,
-          userId: auth.id,
-          codeHash: hashRecoveryCode(c),
-        })),
-      );
+    await tx.insert(mfaRecoveryCodes).values(
+      codes.map((c) => ({
+        tenantId: auth.tenantId,
+        userId: auth.id,
+        codeHash: hashRecoveryCode(c),
+      })),
+    );
     return codes.map((c) => `${c.slice(0, 5)}-${c.slice(5)}`);
   }
 
