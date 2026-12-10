@@ -5,11 +5,11 @@ the drill (step 6) after any change to the server or backups.
 
 ## What you have
 
-| Item                 | Where                                                         | Notes                                                                                                                             |
-| -------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Backups              | `./backups` next to `docker-compose.yml`                      | `ims-<UTC time>.dump` plus a `.sha256` checksum, one every 6 hours, kept 14 days                                                  |
-| Off-site copy        | Wherever you copy `./backups` (USB drive, NAS, cloud storage) | **Required.** A backup on the same disk is lost with the disk                                                                     |
-| Settings and secrets | `.env` next to `docker-compose.yml`                           | Keep a copy in a password manager. Without `JWT_SECRET` users just sign in again; without the database passwords you set new ones |
+| Item                 | Where                                                         | Notes                                                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backups              | `./backups` next to `docker-compose.yml`                      | `ims-<UTC time>.dump` plus a `.sha256` checksum, one every 6 hours, kept 14 days                                                                                                                                                              |
+| Off-site copy        | Wherever you copy `./backups` (USB drive, NAS, cloud storage) | **Required.** A backup on the same disk is lost with the disk                                                                                                                                                                                 |
+| Settings and secrets | `.env` next to `docker-compose.yml`                           | Keep a copy in a password manager. Without `JWT_SECRET` users just sign in again; without the database passwords you set new ones; without `MFA_ENCRYPTION_KEY` everyone with two-factor sign-in must use a recovery code and set it up again |
 
 **How much can be lost (RPO):** up to 6 hours of changes with the default schedule (set
 `BACKUP_INTERVAL_HOURS` lower to lose less). Sales rung up on paper while the system is down
