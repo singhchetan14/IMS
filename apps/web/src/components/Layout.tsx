@@ -13,6 +13,7 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: '⌂' },
   { to: '/products', label: 'Products', icon: '▦', permission: 'catalog:read' },
   { to: '/stock', label: 'Stock', icon: '▤', permission: 'inventory:read' },
+  { to: '/purchasing', label: 'Buying', icon: '⇩', permission: 'purchasing:read' },
   { to: '/locations', label: 'Locations', icon: '⌖', permission: 'locations:read' },
   { to: '/audit', label: 'Audit', icon: '✓', permission: 'audit:read' },
 ];

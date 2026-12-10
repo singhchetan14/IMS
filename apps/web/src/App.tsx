@@ -8,6 +8,7 @@ import { Audit } from './pages/Audit';
 import { Home } from './pages/Home';
 import { Locations } from './pages/Locations';
 import { Products } from './pages/Products';
+import { Purchasing } from './pages/Purchasing';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { Stock } from './pages/Stock';
@@ -76,6 +77,14 @@ export function App() {
           element={
             <RequirePermission permission="inventory:read">
               <Stock />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="purchasing"
+          element={
+            <RequirePermission permission="purchasing:read">
+              <Purchasing />
             </RequirePermission>
           }
         />
