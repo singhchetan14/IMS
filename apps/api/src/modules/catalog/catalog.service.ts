@@ -440,6 +440,32 @@ export class CatalogService {
       .where(inArray(variants.id, ids));
   }
 
+  /** Public API for other modules: the variant with this barcode or SKU, inside a transaction. */
+  async variantByCodeInTx(tx: Tx, code: string): Promise<VariantSummary | null> {
+    const [found] = await this.summaries(
+      tx,
+      or(eq(variants.barcode, code), eq(variants.sku, code)),
+    );
+    return found ?? null;
+  }
+
+  /** Public API for other modules: ids of active variants, optionally of one category. */
+  async activeVariantIdsInTx(tx: Tx, opts: { category?: string } = {}): Promise<string[]> {
+    const rows = await tx
+      .select({ id: variants.id })
+      .from(variants)
+      .innerJoin(styles, eq(styles.id, variants.styleId))
+      .where(
+        and(
+          eq(variants.active, true),
+          eq(styles.active, true),
+          opts.category ? eq(styles.category, opts.category) : undefined,
+        ),
+      )
+      .orderBy(asc(variants.sku));
+    return rows.map((r) => r.id);
+  }
+
   /** Public API for other modules: is this variant in the catalog and sellable? */
   async assertActiveVariant(tx: Tx, variantId: string): Promise<void> {
     const [v] = await tx

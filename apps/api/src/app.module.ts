@@ -18,6 +18,8 @@ import { PurchasingModule } from './modules/purchasing';
 import { ReportsModule } from './modules/reports';
 import { OpenApiController } from './openapi/openapi.controller';
 import { SalesModule } from './modules/sales';
+import { CountsModule } from './modules/counts';
+import { TransfersModule } from './modules/transfers';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -69,6 +71,8 @@ export class AppModule implements NestModule {
         PurchasingModule,
         ReportsModule,
         SalesModule,
+        CountsModule,
+        TransfersModule,
         HealthModule,
       ],
       controllers: [OpenApiController],
