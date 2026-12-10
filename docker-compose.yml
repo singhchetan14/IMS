@@ -58,26 +58,46 @@ services:
       PORT: '3000'
       DATABASE_URL: postgres://ims_app:${APP_DATABASE_PASSWORD}@db:5432/${POSTGRES_DB:-ims}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      PASSWORD_BREACH_API: ${PASSWORD_BREACH_API:-false}
+      OUTBOX_RELAY_ENABLED: ${OUTBOX_RELAY_ENABLED:-true}
+    # Reached through the web (Caddy) service. Published on the host's loopback only,
+    # for diagnostics such as: curl http://127.0.0.1:3000/health/ready
     ports:
-      - '${API_PORT:-3000}:3000'
+      - '127.0.0.1:${API_PORT:-3000}:3000'
     depends_on:
       migrate:
         condition: service_completed_successfully
 
-  # Web app (back office). Enable once apps/web/Dockerfile exists, or serve the built
-  # files from a reverse proxy such as Caddy in front of both web and API.
-  # web:
-  #   build:
-  #     context: .
-  #     dockerfile: apps/web/Dockerfile
-  #   restart: unless-stopped
-  #   ports:
-  #     - '8080:8080'
-  #   depends_on: [api]
+  # Front door: Caddy serves the web app and proxies /v1 and /health to the API on one
+  # origin. HTTP on the LAN by default; set SITE_ADDRESS to a domain for automatic HTTPS.
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: ims-web:local
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
+    ports:
+      - '${HTTP_PORT:-80}:8080'
+      - '${HTTPS_PORT:-443}:8443'
+      - '${HTTPS_PORT:-443}:8443/udp'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs:
+      - /tmp
+    depends_on:
+      api:
+        condition: service_healthy
 
   # Scheduled logical backups (pg_dump, custom format) to ./backups on the host.
   # Copy that folder off the server too (USB drive, NAS, S3-compatible storage):
@@ -99,3 +119,5 @@ services:
 
 volumes:
   db-data:
+  caddy-data:
+  caddy-config:

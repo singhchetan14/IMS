@@ -7,6 +7,7 @@ import { AppError, conflict, forbidden, unauthenticated } from '../../common/err
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService } from '../audit';
 import { refreshTokens, tenants, users } from './identity.schema';
+import { PasswordPolicyService } from './password-policy.service';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
 
@@ -34,12 +35,17 @@ export class IdentityService {
   constructor(
     private readonly db: DatabaseService,
     private readonly passwords: PasswordService,
+    private readonly passwordPolicy: PasswordPolicyService,
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
   ) {}
 
   /** Creates a tenant and its owner inside the caller's tenant-scoped transaction. */
   async createTenantWithOwner(tx: Tx, input: NewTenant, meta: RequestMeta): Promise<SessionUser> {
+    await this.passwordPolicy.assertAcceptable(input.password, {
+      email: input.email,
+      tenantSlug: input.tenantSlug,
+    });
     const passwordHash = await this.passwords.hash(input.password);
     await tx
       .insert(tenants)
@@ -251,6 +257,10 @@ export class IdentityService {
     if (input.roles.includes('owner') && !auth.roles.includes('owner')) {
       throw forbidden('Only an owner can add another owner');
     }
+    await this.passwordPolicy.assertAcceptable(input.password, {
+      email: input.email,
+      tenantSlug: auth.tenantSlug,
+    });
     const passwordHash = await this.passwords.hash(input.password);
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [existing] = await tx
