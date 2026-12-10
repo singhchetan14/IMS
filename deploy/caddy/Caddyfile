@@ -1,11 +1,15 @@
 # IMS front door: serves the web app and proxies the API on one origin.
 #
 # SITE_ADDRESS decides HTTP or HTTPS:
-#   :80                 plain HTTP on a local network (default)
+#   :8080               plain HTTP on a local network (default; host port 80 maps here)
 #   shop.example.com    automatic HTTPS with a free certificate (ports 80 and 443 must be
 #                       reachable from the internet; set COOKIE_SECURE=true for the API)
 {
 	admin off
+	# The container runs as a non-root user, so Caddy listens on unprivileged ports;
+	# Docker maps host ports 80/443 to them. ACME challenges still arrive on host port 80.
+	http_port 8080
+	https_port 8443
 }
 
 # Container health check, never exposed outside the container.
@@ -14,7 +18,7 @@
 	respond /healthz "ok" 200
 }
 
-{$SITE_ADDRESS::80} {
+{$SITE_ADDRESS::8080} {
 	encode zstd gzip
 
 	header {
