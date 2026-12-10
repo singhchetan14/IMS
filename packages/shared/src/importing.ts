@@ -248,12 +248,17 @@ const CODE_RE = /^[A-Za-z0-9._-]+$/;
 
 /** A style code from a product name when the file has no code column, e.g. "Himal Trek 2" → HIMAL-TREK-2. */
 export function codeFromName(name: string): string {
-  return name
+  const dashed = name
+    .slice(0, 200)
     .trim()
     .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+    .replace(/[^A-Z0-9]+/g, '-');
+  // Trim leading and trailing dashes without a backtracking regex (CodeQL js/polynomial-redos).
+  let start = 0;
+  let end = dashed.length;
+  while (start < end && dashed[start] === '-') start++;
+  while (end > start && dashed[end - 1] === '-') end--;
+  return dashed.slice(start, end).slice(0, 40);
 }
 
 function skuPart(value: string): string {

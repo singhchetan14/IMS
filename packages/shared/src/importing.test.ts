@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  codeFromName,
   devanagariToAscii,
   parseCsv,
   parseImport,
@@ -113,5 +114,14 @@ describe('parseImport', () => {
   it('asks for the required columns', () => {
     const result = parseImport('Foo,Bar\n1,2');
     expect(result.errors.map((e) => e.field)).toEqual(['name', 'color', 'size']);
+  });
+});
+
+describe('codeFromName (ReDoS safety)', () => {
+  it('trims dashes and stays fast on long runs of separators', () => {
+    expect(codeFromName('  --Himal Trek 2--  ')).toBe('HIMAL-TREK-2');
+    const started = Date.now();
+    expect(codeFromName(`${'-'.repeat(50_000)}x`)).toBe('');
+    expect(Date.now() - started).toBeLessThan(100);
   });
 });
