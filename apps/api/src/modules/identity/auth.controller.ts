@@ -52,7 +52,9 @@ export class AuthController {
     const result = await this.identity.login(body.tenantSlug, body.email, body.password, meta);
     if (result.kind === 'mfa') {
       res.cookie(MFA_COOKIE, result.challenge, {
-        ...cookieBase(this.env),
+        httpOnly: true,
+        sameSite: 'strict',
+        secure: this.env.COOKIE_SECURE,
         path: MFA_COOKIE_PATH,
         maxAge: MFA_CHALLENGE_TTL_SECONDS * 1000,
       });
@@ -110,7 +112,9 @@ export class AuthController {
     @Meta() meta: RequestMeta,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SessionUser }> {
-    const session = await this.identity.changePassword(user, body, meta);
+    await this.identity.changePassword(user, body, meta);
+    // Every session ended with the old password; this device gets a new one.
+    const session = await this.identity.renewSession(user, meta);
     setSessionCookies(res, session, this.env);
     return { user: session.user };
   }

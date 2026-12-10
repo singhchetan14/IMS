@@ -479,7 +479,7 @@ export class IdentityService {
     auth: AuthUser,
     input: ChangePasswordInput,
     meta: RequestMeta,
-  ): Promise<Session> {
+  ): Promise<void> {
     const user = await this.db.withTenant(auth.tenantId, async (tx) => this.lockUser(tx, auth.id));
     if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
       throw new AppError('VALIDATION_FAILED', 'Your current password is not correct', 400, [
@@ -491,7 +491,7 @@ export class IdentityService {
       tenantSlug: auth.tenantSlug,
     });
     const passwordHash = await this.passwords.hash(input.newPassword);
-    return this.db.withTenant(auth.tenantId, async (tx) => {
+    await this.db.withTenant(auth.tenantId, async (tx) => {
       const current = await this.lockUser(tx, auth.id);
       await tx
         .update(users)
@@ -505,6 +505,17 @@ export class IdentityService {
         entityId: current.id,
         meta,
       });
+    });
+  }
+
+  /**
+   * A new session for the signed-in user, after every earlier session was ended (for example
+   * by a password change), so this device stays signed in.
+   */
+  async renewSession(auth: AuthUser, meta: RequestMeta): Promise<Session> {
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      const current = await this.lockUser(tx, auth.id);
+      if (!current.active) throw unauthenticated();
       return this.startSession(tx, toSessionUser(current, auth.tenantSlug), meta);
     });
   }

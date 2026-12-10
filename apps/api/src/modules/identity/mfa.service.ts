@@ -183,7 +183,8 @@ export class MfaService {
    * already accepted is refused, and a recovery code works once.
    */
   async verify(challengeToken: string | undefined, input: MfaVerifyInput, meta: RequestMeta) {
-    const challenge = challengeToken ? await this.tokens.verifyMfaChallenge(challengeToken) : null;
+    // verifyMfaChallenge rejects a missing, expired or forged challenge by returning null.
+    const challenge = await this.tokens.verifyMfaChallenge(challengeToken ?? '');
     if (!challenge) throw unauthenticated('Sign-in timed out. Enter your password again.');
     const box = this.requireBox();
 
