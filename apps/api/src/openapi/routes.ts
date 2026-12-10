@@ -185,7 +185,8 @@ export const ROUTES: RouteDoc[] = [
     path: '/v1/users',
     tag: 'Users',
     summary: 'Add a staff account',
-    description: 'Only an owner can add another owner.',
+    description:
+      'Only an owner can add another owner. Staff whose only roles are store roles (store manager, cashier) must be assigned at least one outlet in `locationIds`; they then see and change data only for those outlets, and objects elsewhere answer 404.',
     permissions: ['users:manage'],
     body: createUserSchema,
     status: 201,
@@ -335,6 +336,7 @@ export const ROUTES: RouteDoc[] = [
     query: listBalancesQuerySchema,
     status: 200,
     response: items(balanceRow),
+    errors: [400, 404],
   },
   {
     method: 'get',
@@ -345,6 +347,7 @@ export const ROUTES: RouteDoc[] = [
     query: listMovementsQuerySchema,
     status: 200,
     response: items(stockMovementSchema).extend({ nextBeforeSeq: z.number().int().nullable() }),
+    errors: [400, 404],
   },
   {
     method: 'get',
@@ -609,7 +612,7 @@ export const ROUTES: RouteDoc[] = [
     permissions: ['replenishment:read'],
     query: listRulesQuerySchema,
     status: 200,
-    errors: [400, 401, 403],
+    errors: [400, 401, 403, 404],
   },
   {
     method: 'put',
@@ -649,7 +652,7 @@ export const ROUTES: RouteDoc[] = [
     permissions: ['replenishment:read', 'inventory:read'],
     query: lowStockQuerySchema,
     status: 200,
-    errors: [400, 401, 403],
+    errors: [400, 401, 403, 404],
   },
   {
     method: 'post',
@@ -669,7 +672,7 @@ export const ROUTES: RouteDoc[] = [
     permissions: ['inventory:read'],
     query: dashboardQuerySchema,
     status: 200,
-    errors: [400, 401, 403],
+    errors: [400, 401, 403, 404],
   },
   {
     method: 'get',
@@ -837,7 +840,7 @@ export const ROUTES: RouteDoc[] = [
     permissions: ['reports:read'],
     query: sellThroughQuerySchema,
     status: 200,
-    errors: [400],
+    errors: [400, 404],
   },
   {
     method: 'get',
@@ -847,7 +850,7 @@ export const ROUTES: RouteDoc[] = [
     permissions: ['reports:read'],
     query: stockAgingQuerySchema,
     status: 200,
-    errors: [400],
+    errors: [400, 404],
   },
   {
     method: 'get',
@@ -857,7 +860,7 @@ export const ROUTES: RouteDoc[] = [
     permissions: ['reports:read'],
     query: brokenSizeRunsQuerySchema,
     status: 200,
-    errors: [400],
+    errors: [400, 404],
   },
   {
     method: 'post',

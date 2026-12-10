@@ -17,6 +17,11 @@ import { and, asc, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
 import { AppError, forbidden, notFound } from '../../common/errors';
+import {
+  assertLocationAllowed,
+  isLocationAllowed,
+  scopeCondition,
+} from '../../common/location-scope';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService, canonicalJson } from '../audit';
 import { CatalogService } from '../catalog';
@@ -95,6 +100,7 @@ export class SalesService {
     meta: RequestMeta,
   ): Promise<SaleResult> {
     const requestHash = hashRequest(input);
+    assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, async (tx) => {
       await lock(tx, `sale:${auth.tenantId}:${idempotencyKey}`);
       const [previous] = await tx
@@ -219,6 +225,7 @@ export class SalesService {
       if (previous) {
         assertSameRequest(previous.requestHash, requestHash);
         const [order] = await tx.select().from(orders).where(eq(orders.id, previous.orderId));
+        assertLocationAllowed(auth, order!.locationId, 'Sale');
         return {
           return: await this.returnView(tx, previous, 0),
           sale: await this.saleView(tx, order!),
@@ -229,6 +236,7 @@ export class SalesService {
       // Lock the order so two returns of the same sale cannot both pass the quantity check.
       const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update');
       if (!order) throw notFound('Sale');
+      assertLocationAllowed(auth, order.locationId, 'Sale');
 
       const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id));
       const byId = new Map(lines.map((l) => [l.id, l]));
@@ -413,6 +421,8 @@ export class SalesService {
   ): Promise<Order[]> {
     return this.db.withTenant(auth.tenantId, (tx) => {
       const conditions: SQL[] = [];
+      const scope = scopeCondition(auth, orders.locationId);
+      if (scope) conditions.push(scope);
       if (filter.beforeSeq) conditions.push(lt(orders.seq, filter.beforeSeq));
       if (filter.customerId) conditions.push(eq(orders.customerId, filter.customerId));
       return tx
@@ -429,7 +439,7 @@ export class SalesService {
   /** Number and value (VAT-inclusive, before returns) of sales in [start, end). */
   async salesSummaryInTx(
     tx: Tx,
-    range: { start: Date; end: Date; locationId?: string },
+    range: SalesRange,
   ): Promise<{ count: number; totalMinor: number; vatMinor: number }> {
     const [row] = await tx
       .select({
@@ -449,7 +459,7 @@ export class SalesService {
   /** Items by quantity sold in [start, end), best first. */
   async topVariantsInTx(
     tx: Tx,
-    range: { start: Date; end: Date; locationId?: string; limit: number },
+    range: SalesRange & { limit: number },
   ): Promise<{ variantId: string; quantity: number; totalMinor: number }[]> {
     const rows = await tx
       .select({
@@ -473,7 +483,7 @@ export class SalesService {
   async getSale(auth: AuthUser, orderId: string): Promise<SaleView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
-      if (!order) throw notFound('Sale');
+      if (!order || !isLocationAllowed(auth, order.locationId)) throw notFound('Sale');
       return this.saleView(tx, order);
     });
   }
@@ -482,7 +492,7 @@ export class SalesService {
   async receipt(auth: AuthUser, orderId: string) {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
-      if (!order) throw notFound('Sale');
+      if (!order || !isLocationAllowed(auth, order.locationId)) throw notFound('Sale');
       const [shop, location, sale] = await Promise.all([
         this.identity.tenantProfileInTx(tx, auth.tenantId),
         this.inventory.findLocationInTx(tx, order.locationId),
@@ -697,11 +707,22 @@ function assertSameRequest(storedHash: string, requestHash: string): void {
   }
 }
 
-function salesRange(range: { start: Date; end: Date; locationId?: string }): SQL | undefined {
+/** A sales period; locationIds limits it to an outlet scope (null or absent = all). */
+export interface SalesRange {
+  start: Date;
+  end: Date;
+  locationId?: string;
+  locationIds?: string[] | null;
+}
+
+function salesRange(range: SalesRange): SQL | undefined {
   return and(
     sql`${orders.createdAt} >= ${range.start.toISOString()}`,
     sql`${orders.createdAt} < ${range.end.toISOString()}`,
     range.locationId ? eq(orders.locationId, range.locationId) : undefined,
+    range.locationIds
+      ? scopeCondition({ locationIds: range.locationIds }, orders.locationId)
+      : undefined,
   );
 }
 

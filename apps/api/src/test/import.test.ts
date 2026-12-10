@@ -164,6 +164,7 @@ describe('product import', () => {
       email: `cash-${Date.now()}@example.com`,
       password: 'cashier password 1',
       roles: ['cashier'],
+      locationIds: [shop.locationId],
     };
     await post(shop, '/v1/users').send(cashier).expect(201);
     const agent = request.agent(app.getHttpServer());

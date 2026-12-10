@@ -1,7 +1,7 @@
-import { ROLES, type CreateUserInput, type Role } from '@ims/shared';
+import { requiresLocationScope, ROLES, type CreateUserInput, type Role } from '@ims/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { api, type SessionUser } from '../api';
+import { api, type Location, type SessionUser } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Empty, ErrorNote, Field, Loading } from '../components/ui';
 
@@ -30,14 +30,28 @@ export function Users() {
     queryKey: ['users'],
     queryFn: () => api.get<{ items: SessionUser[] }>('/v1/users'),
   });
+  const locations = useQuery({
+    queryKey: ['locations'],
+    queryFn: () => api.get<{ items: Location[] }>('/v1/inventory/locations'),
+  });
+  const outlets = (locations.data?.items ?? []).filter((l) => l.type !== 'in_transit');
+  const locName = new Map((locations.data?.items ?? []).map((l) => [l.id, l.code]));
   const [form, setForm] = useState<CreateUserInput>(EMPTY);
+  // Store staff (store manager, cashier) only work at the outlets chosen here (#27).
+  const scoped = requiresLocationScope(form.roles);
+  const chosen = form.locationIds ?? [];
   const create = useMutation({
-    mutationFn: () => api.post('/v1/users', form),
+    mutationFn: () => api.post('/v1/users', { ...form, locationIds: scoped ? chosen : undefined }),
     onSuccess: () => {
       setForm(EMPTY);
       void queryClient.invalidateQueries({ queryKey: ['users'] });
     },
   });
+
+  function toggleOutlet(id: string, on: boolean) {
+    const next = on ? [...chosen, id] : chosen.filter((x) => x !== id);
+    setForm({ ...form, locationIds: next });
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -65,6 +79,12 @@ export function Users() {
                     {ROLE_LABEL[r] ?? r}
                   </span>
                 ))}
+                {u.locationIds && (
+                  <span className="muted small" aria-label="Outlets">
+                    {' '}
+                    {u.locationIds.map((id) => locName.get(id) ?? '?').join(', ')}
+                  </span>
+                )}
               </span>
             </li>
           ))}
@@ -119,8 +139,28 @@ export function Users() {
               ))}
             </select>
           </div>
+          {scoped && (
+            <fieldset className="field">
+              <legend>Outlets</legend>
+              <p className="muted small">They only see and sell stock at the outlets you tick.</p>
+              {outlets.map((l) => (
+                <label key={l.id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(l.id)}
+                    onChange={(e) => toggleOutlet(l.id, e.target.checked)}
+                  />
+                  {l.name} <span className="muted small">{l.code}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <ErrorNote error={create.error} />
-          <button className="btn primary" type="submit" disabled={create.isPending}>
+          <button
+            className="btn primary"
+            type="submit"
+            disabled={create.isPending || (scoped && chosen.length === 0)}
+          >
             {create.isPending ? 'Adding…' : 'Add staff'}
           </button>
         </form>

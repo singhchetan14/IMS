@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertLocationAllowed, filterByScope } from '../../common/location-scope';
 import { addDays, hasPermission, kathmanduDate, kathmanduDayRange } from '@ims/shared';
 import type { AuthUser } from '../../common/auth-context';
 import { DatabaseService } from '../../db/database.service';
@@ -65,23 +66,31 @@ export class DashboardService {
     const canSeeSales = hasPermission(auth.roles, 'sales:read');
     const canSeePurchasing = hasPermission(auth.roles, 'purchasing:read');
     const locationId = opts.locationId;
+    if (locationId) assertLocationAllowed(auth, locationId);
+    // Store staff see only their outlets (#27); null = every location.
+    const locationIds = auth.locationIds;
 
     return this.db.withTenant(
       auth.tenantId,
       async (tx) => {
         const [summary, topToday, sold30, low, due, recent] = await Promise.all([
-          canSeeSales ? this.sales.salesSummaryInTx(tx, { ...day, locationId }) : null,
-          canSeeSales ? this.sales.topVariantsInTx(tx, { ...day, locationId, limit: 5 }) : null,
-          this.sales.topVariantsInTx(tx, { ...last30, locationId, limit: 1000 }),
-          this.replenishment.lowStockInTx(tx, { locationId }),
+          canSeeSales ? this.sales.salesSummaryInTx(tx, { ...day, locationId, locationIds }) : null,
+          canSeeSales
+            ? this.sales.topVariantsInTx(tx, { ...day, locationId, locationIds, limit: 5 })
+            : null,
+          this.sales.topVariantsInTx(tx, { ...last30, locationId, locationIds, limit: 1000 }),
+          this.replenishment
+            .lowStockInTx(tx, { locationId })
+            .then((rows) => filterByScope(auth, rows, (r) => r.locationId)),
           canSeePurchasing
             ? this.purchasing.ordersDueInTx(tx, {
                 until: addDays(date, DUE_WITHIN_DAYS),
                 limit: 50,
                 locationId,
+                locationIds,
               })
             : null,
-          this.inventory.recentMovementsInTx(tx, { limit: 5, locationId }),
+          this.inventory.recentMovementsInTx(tx, { limit: 5, locationId, locationIds }),
         ]);
 
         const soldBy = new Map(sold30.map((s) => [s.variantId, s.quantity]));

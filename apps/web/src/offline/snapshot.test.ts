@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Style } from '../api';
 import type { CatalogSnapshot } from './db';
-import { findByCode, localAvailable, searchStyles } from './snapshot';
+import {
+  findByCode,
+  localAvailable,
+  readSnapshot,
+  refreshSnapshot,
+  searchStyles,
+} from './snapshot';
 import { rememberedUser, rememberUser } from './session';
 
 const style: Style = {
@@ -77,11 +83,22 @@ describe('remembered user', () => {
       name: 'Ana',
       email: 'a@example.com',
       roles: ['cashier' as const],
+      locationIds: ['main'],
     };
     rememberUser(user);
     expect(rememberedUser()).toEqual(user);
     expect(localStorage.getItem('ims.lastUser')).not.toMatch(/token|password/i);
     rememberUser(null);
     expect(rememberedUser()).toBeNull();
+  });
+});
+
+describe('outlet scope on the device', () => {
+  it("never downloads or reads back another outlet's stock", async () => {
+    const get = vi.fn();
+    const api = { get } as unknown as Parameters<typeof refreshSnapshot>[0];
+    await expect(refreshSnapshot(api, 't', 'other', ['main'])).rejects.toThrow(/not one of yours/);
+    expect(get).not.toHaveBeenCalled();
+    await expect(readSnapshot('t', 'other', ['main'])).resolves.toBeUndefined();
   });
 });

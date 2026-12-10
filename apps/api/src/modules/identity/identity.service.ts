@@ -295,6 +295,7 @@ export class IdentityService {
           name: input.name,
           passwordHash,
           roles: input.roles,
+          locationIds: input.locationIds ?? null,
         })
         .returning();
       if (!created) throw new AppError('INTERNAL', 'User was not created', 500);
@@ -303,7 +304,12 @@ export class IdentityService {
         action: 'user.created',
         entityType: 'user',
         entityId: created.id,
-        after: { email: created.email, name: created.name, roles: created.roles },
+        after: {
+          email: created.email,
+          name: created.name,
+          roles: created.roles,
+          locationIds: created.locationIds,
+        },
         meta,
       });
       return toSessionUser(created, auth.tenantSlug);
@@ -344,7 +350,14 @@ export class IdentityService {
 }
 
 function toSessionUser(
-  u: { id: string; tenantId: string; name: string; email: string; roles: string[] },
+  u: {
+    id: string;
+    tenantId: string;
+    name: string;
+    email: string;
+    roles: string[];
+    locationIds?: string[] | null;
+  },
   tenantSlug: string,
 ): SessionUser {
   return {
@@ -354,9 +367,16 @@ function toSessionUser(
     name: u.name,
     email: u.email,
     roles: u.roles as Role[],
+    locationIds: u.locationIds ?? null,
   };
 }
 
 export function toAuthUser(u: SessionUser): AuthUser {
-  return { id: u.id, tenantId: u.tenantId, tenantSlug: u.tenantSlug, roles: u.roles };
+  return {
+    id: u.id,
+    tenantId: u.tenantId,
+    tenantSlug: u.tenantSlug,
+    roles: u.roles,
+    locationIds: u.locationIds,
+  };
 }

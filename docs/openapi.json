@@ -271,6 +271,21 @@
                               "auditor"
                             ]
                           }
+                        },
+                        "locationIds": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -279,7 +294,8 @@
                         "tenantSlug",
                         "name",
                         "email",
-                        "roles"
+                        "roles",
+                        "locationIds"
                       ],
                       "additionalProperties": false
                     },
@@ -481,6 +497,21 @@
                               "auditor"
                             ]
                           }
+                        },
+                        "locationIds": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -489,7 +520,8 @@
                         "tenantSlug",
                         "name",
                         "email",
-                        "roles"
+                        "roles",
+                        "locationIds"
                       ],
                       "additionalProperties": false
                     }
@@ -605,6 +637,21 @@
                               "auditor"
                             ]
                           }
+                        },
+                        "locationIds": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -613,7 +660,8 @@
                         "tenantSlug",
                         "name",
                         "email",
-                        "roles"
+                        "roles",
+                        "locationIds"
                       ],
                       "additionalProperties": false
                     }
@@ -733,6 +781,21 @@
                               "auditor"
                             ]
                           }
+                        },
+                        "locationIds": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -741,7 +804,8 @@
                         "tenantSlug",
                         "name",
                         "email",
-                        "roles"
+                        "roles",
+                        "locationIds"
                       ],
                       "additionalProperties": false
                     }
@@ -835,6 +899,21 @@
                                 "auditor"
                               ]
                             }
+                          },
+                          "locationIds": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -843,7 +922,8 @@
                           "tenantSlug",
                           "name",
                           "email",
-                          "roles"
+                          "roles",
+                          "locationIds"
                         ],
                         "additionalProperties": false
                       }
@@ -892,7 +972,7 @@
           "Users"
         ],
         "summary": "Add a staff account",
-        "description": "Only an owner can add another owner.\n\nRequires permission: `users:manage`.",
+        "description": "Only an owner can add another owner. Staff whose only roles are store roles (store manager, cashier) must be assigned at least one outlet in `locationIds`; they then see and change data only for those outlets, and objects elsewhere answer 404.\n\nRequires permission: `users:manage`.",
         "operationId": "postV1Users",
         "x-permissions": [
           "users:manage"
@@ -950,6 +1030,23 @@
                         "auditor"
                       ]
                     }
+                  },
+                  "locationIds": {
+                    "anyOf": [
+                      {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -1010,6 +1107,21 @@
                               "auditor"
                             ]
                           }
+                        },
+                        "locationIds": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -1018,7 +1130,8 @@
                         "tenantSlug",
                         "name",
                         "email",
-                        "roles"
+                        "roles",
+                        "locationIds"
                       ],
                       "additionalProperties": false
                     }
@@ -4070,6 +4183,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in or session expired (UNAUTHENTICATED)",
             "content": {
@@ -4082,6 +4205,16 @@
           },
           "403": {
             "description": "Not allowed for your role, or missing anti-forgery header (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4265,6 +4398,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in or session expired (UNAUTHENTICATED)",
             "content": {
@@ -4277,6 +4420,16 @@
           },
           "403": {
             "description": "Not allowed for your role, or missing anti-forgery header (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7261,6 +7414,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7825,6 +7988,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8019,6 +8192,16 @@
           },
           "403": {
             "description": "Not allowed for your role, or missing anti-forgery header (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9992,6 +10175,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10082,6 +10275,16 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10165,6 +10368,16 @@
           },
           "403": {
             "description": "Not allowed for your role, or missing anti-forgery header (FORBIDDEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found in your shop (NOT_FOUND)",
             "content": {
               "application/json": {
                 "schema": {
