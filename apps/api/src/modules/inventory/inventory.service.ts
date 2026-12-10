@@ -78,6 +78,15 @@ export class InventoryService {
     return loc;
   }
 
+  /** Public API for other modules: does this location exist in the caller's tenant? */
+  async assertLocation(tx: Tx, locationId: string): Promise<void> {
+    const [loc] = await tx
+      .select({ id: locations.id })
+      .from(locations)
+      .where(eq(locations.id, locationId));
+    if (!loc) throw notFound('Location');
+  }
+
   async listLocations(auth: AuthUser): Promise<Location[]> {
     return this.db.withTenant(auth.tenantId, (tx) =>
       tx.select().from(locations).orderBy(asc(locations.code)),
@@ -90,117 +99,126 @@ export class InventoryService {
     idempotencyKey: string,
     meta: RequestMeta,
   ): Promise<MovementResult> {
+    return this.db.withTenant(auth.tenantId, (tx) =>
+      this.recordMovementInTx(tx, auth, input, idempotencyKey, meta),
+    );
+  }
+
+  /**
+   * Public API for other modules (purchasing, sales): records one stock change inside the
+   * caller's tenant transaction, so the business document and its stock movements commit or
+   * roll back together. Same guards and idempotency rules as recordMovement.
+   */
+  async recordMovementInTx(
+    tx: Tx,
+    auth: Pick<AuthUser, 'id' | 'tenantId'>,
+    input: RecordMovementInput,
+    idempotencyKey: string,
+    meta: RequestMeta,
+  ): Promise<MovementResult> {
     const requestHash = createHash('sha256').update(canonicalJson(input)).digest('hex');
-
-    return this.db.withTenant(auth.tenantId, async (tx) => {
-      // Serialise requests that share a key, so a retry racing the original waits for it.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`idem:${auth.tenantId}:${idempotencyKey}`}, 0))`,
-      );
-      const [previous] = await tx
-        .select()
-        .from(stockMovements)
-        .where(eq(stockMovements.idempotencyKey, idempotencyKey));
-      if (previous) {
-        if (previous.requestHash !== requestHash) {
-          throw new AppError(
-            'IDEMPOTENCY_KEY_REUSED',
-            'This Idempotency-Key was already used for a different request',
-            422,
-          );
-        }
-        const balance = await this.balanceOf(tx, previous.variantId, previous.locationId);
-        return { movement: previous, balance, replayed: true };
-      }
-
-      const [loc] = await tx
-        .select({ id: locations.id })
-        .from(locations)
-        .where(eq(locations.id, input.locationId));
-      if (!loc) throw notFound('Location');
-      await this.catalog.assertActiveVariant(tx, input.variantId);
-
-      await tx
-        .insert(stockBalances)
-        .values({
-          tenantId: auth.tenantId,
-          variantId: input.variantId,
-          locationId: input.locationId,
-        })
-        .onConflictDoNothing();
-
-      const [updated] = await tx
-        .update(stockBalances)
-        .set({
-          onHand: sql`${stockBalances.onHand} + ${input.quantity}`,
-          version: sql`${stockBalances.version} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(stockBalances.variantId, input.variantId),
-            eq(stockBalances.locationId, input.locationId),
-            // The guard: never take more than is available (on hand minus reserved).
-            sql`${stockBalances.onHand} - ${stockBalances.reserved} + ${input.quantity} >= 0`,
-          ),
-        )
-        .returning();
-
-      if (!updated) {
-        const current = await this.balanceOf(tx, input.variantId, input.locationId);
+    // Serialise requests that share a key, so a retry racing the original waits for it.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`idem:${auth.tenantId}:${idempotencyKey}`}, 0))`,
+    );
+    const [previous] = await tx
+      .select()
+      .from(stockMovements)
+      .where(eq(stockMovements.idempotencyKey, idempotencyKey));
+    if (previous) {
+      if (previous.requestHash !== requestHash) {
         throw new AppError(
-          'INSUFFICIENT_STOCK',
-          'Not enough stock available for this change',
-          409,
-          {
-            available: current.available,
-            requested: -input.quantity,
-          },
+          'IDEMPOTENCY_KEY_REUSED',
+          'This Idempotency-Key was already used for a different request',
+          422,
         );
       }
+      const balance = await this.balanceOf(tx, previous.variantId, previous.locationId);
+      return { movement: previous, balance, replayed: true };
+    }
 
-      const [movement] = await tx
-        .insert(stockMovements)
-        .values({
-          tenantId: auth.tenantId,
-          variantId: input.variantId,
-          locationId: input.locationId,
-          quantity: input.quantity,
-          reason: input.reason,
-          note: input.note,
-          referenceType: input.referenceType,
-          referenceId: input.referenceId,
-          idempotencyKey,
-          requestHash,
-          balanceAfter: updated.onHand,
-          createdBy: auth.id,
-        })
-        .returning();
-      if (!movement) throw new Error('Movement insert returned no row');
+    const [loc] = await tx
+      .select({ id: locations.id })
+      .from(locations)
+      .where(eq(locations.id, input.locationId));
+    if (!loc) throw notFound('Location');
+    await this.catalog.assertActiveVariant(tx, input.variantId);
 
-      const balance = toBalance(updated);
-      await this.outbox.publish(tx, auth.tenantId, {
-        topic: 'inventory.stock_changed',
-        aggregateType: 'stock_balance',
-        aggregateId: `${input.variantId}:${input.locationId}`,
-        payload: {
-          movementId: movement.id,
-          ...balance,
-          quantity: input.quantity,
-          reason: input.reason,
-        },
+    await tx
+      .insert(stockBalances)
+      .values({
+        tenantId: auth.tenantId,
+        variantId: input.variantId,
+        locationId: input.locationId,
+      })
+      .onConflictDoNothing();
+
+    const [updated] = await tx
+      .update(stockBalances)
+      .set({
+        onHand: sql`${stockBalances.onHand} + ${input.quantity}`,
+        version: sql`${stockBalances.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(stockBalances.variantId, input.variantId),
+          eq(stockBalances.locationId, input.locationId),
+          // The guard: never take more than is available (on hand minus reserved).
+          sql`${stockBalances.onHand} - ${stockBalances.reserved} + ${input.quantity} >= 0`,
+        ),
+      )
+      .returning();
+
+    if (!updated) {
+      const current = await this.balanceOf(tx, input.variantId, input.locationId);
+      throw new AppError('INSUFFICIENT_STOCK', 'Not enough stock available for this change', 409, {
+        available: current.available,
+        requested: -input.quantity,
       });
-      await this.audit.record(tx, auth.tenantId, {
-        actorId: auth.id,
-        action: 'inventory.stock_moved',
-        entityType: 'stock_movement',
-        entityId: movement.id,
-        before: { onHand: updated.onHand - input.quantity },
-        after: { onHand: updated.onHand, quantity: input.quantity, reason: input.reason },
-        meta,
-      });
-      return { movement, balance, replayed: false };
+    }
+
+    const [movement] = await tx
+      .insert(stockMovements)
+      .values({
+        tenantId: auth.tenantId,
+        variantId: input.variantId,
+        locationId: input.locationId,
+        quantity: input.quantity,
+        reason: input.reason,
+        note: input.note,
+        referenceType: input.referenceType,
+        referenceId: input.referenceId,
+        idempotencyKey,
+        requestHash,
+        balanceAfter: updated.onHand,
+        createdBy: auth.id,
+      })
+      .returning();
+    if (!movement) throw new Error('Movement insert returned no row');
+
+    const balance = toBalance(updated);
+    await this.outbox.publish(tx, auth.tenantId, {
+      topic: 'inventory.stock_changed',
+      aggregateType: 'stock_balance',
+      aggregateId: `${input.variantId}:${input.locationId}`,
+      payload: {
+        movementId: movement.id,
+        ...balance,
+        quantity: input.quantity,
+        reason: input.reason,
+      },
     });
+    await this.audit.record(tx, auth.tenantId, {
+      actorId: auth.id,
+      action: 'inventory.stock_moved',
+      entityType: 'stock_movement',
+      entityId: movement.id,
+      before: { onHand: updated.onHand - input.quantity },
+      after: { onHand: updated.onHand, quantity: input.quantity, reason: input.reason },
+      meta,
+    });
+    return { movement, balance, replayed: false };
   }
 
   async listBalances(

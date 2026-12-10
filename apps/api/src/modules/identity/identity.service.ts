@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateUserInput, Role, SessionUser } from '@ims/shared';
+import {
+  type CreateUserInput,
+  type Permission,
+  type Role,
+  ROLE_PERMISSIONS,
+  ROLES,
+  type SessionUser,
+} from '@ims/shared';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
@@ -279,6 +286,19 @@ export class IdentityService {
       });
       return toSessionUser(created, auth.tenantSlug);
     });
+  }
+
+  /**
+   * Public API for other modules: how many active users of this tenant hold a permission.
+   * Used for segregation-of-duties rules that only apply when a shop has several staff.
+   */
+  async countActiveUsersWithPermission(tx: Tx, permission: Permission): Promise<number> {
+    const roles = ROLES.filter((r) => ROLE_PERMISSIONS[r].includes(permission));
+    const [row] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(users)
+      .where(and(eq(users.active, true), sql`${users.roles} && ${sql.param(roles)}::text[]`));
+    return row?.n ?? 0;
   }
 
   private async storeRefresh(tx: Tx, user: SessionUser, familyId: string, meta: RequestMeta) {
