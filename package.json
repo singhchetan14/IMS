@@ -16,13 +16,13 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "db:migrate": "pnpm --filter @ims/api db:migrate",
-    "db:generate": "pnpm --filter @ims/api db:generate",
-    "db:seed": "pnpm --filter @ims/api db:seed"
+    "db:generate": "pnpm --filter @ims/api db:generate"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.0.0",
     "prettier": "^3.6.0",
     "typescript": "~5.9.3",
