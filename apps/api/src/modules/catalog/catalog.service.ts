@@ -175,6 +175,13 @@ export class CatalogService {
   }
 
   /** Public API for other modules: is this variant in the catalog and sellable? */
+  /** Public API for other modules: the variants (sizes, colours) of one style. */
+  async styleVariantsInTx(tx: Tx, styleId: string): Promise<VariantSummary[]> {
+    const [style] = await tx.select({ id: styles.id }).from(styles).where(eq(styles.id, styleId));
+    if (!style) throw notFound('Style');
+    return this.summaries(tx, eq(variants.styleId, styleId));
+  }
+
   async assertActiveVariant(tx: Tx, variantId: string): Promise<void> {
     const [v] = await tx
       .select({ id: variants.id })

@@ -423,6 +423,52 @@ export class SalesService {
     });
   }
 
+  // ---------------------------------------------------------------- read API for other modules
+
+  /** Number and value (VAT-inclusive, before returns) of sales in [start, end). */
+  async salesSummaryInTx(
+    tx: Tx,
+    range: { start: Date; end: Date; locationId?: string },
+  ): Promise<{ count: number; totalMinor: number; vatMinor: number }> {
+    const [row] = await tx
+      .select({
+        count: sql<number>`count(*)::int`,
+        totalMinor: sql<number>`coalesce(sum(${orders.totalMinor}), 0)::bigint`,
+        vatMinor: sql<number>`coalesce(sum(${orders.vatMinor}), 0)::bigint`,
+      })
+      .from(orders)
+      .where(salesRange(range));
+    return {
+      count: Number(row?.count ?? 0),
+      totalMinor: Number(row?.totalMinor ?? 0),
+      vatMinor: Number(row?.vatMinor ?? 0),
+    };
+  }
+
+  /** Items by quantity sold in [start, end), best first. */
+  async topVariantsInTx(
+    tx: Tx,
+    range: { start: Date; end: Date; locationId?: string; limit: number },
+  ): Promise<{ variantId: string; quantity: number; totalMinor: number }[]> {
+    const rows = await tx
+      .select({
+        variantId: orderLines.variantId,
+        quantity: sql<number>`sum(${orderLines.quantity})::int`,
+        totalMinor: sql<number>`sum(${orderLines.lineTotalMinor})::bigint`,
+      })
+      .from(orderLines)
+      .innerJoin(orders, eq(orders.id, orderLines.orderId))
+      .where(salesRange(range))
+      .groupBy(orderLines.variantId)
+      .orderBy(desc(sql`sum(${orderLines.quantity})`), orderLines.variantId)
+      .limit(range.limit);
+    return rows.map((r) => ({
+      variantId: r.variantId,
+      quantity: Number(r.quantity),
+      totalMinor: Number(r.totalMinor),
+    }));
+  }
+
   async getSale(auth: AuthUser, orderId: string): Promise<SaleView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [order] = await tx.select().from(orders).where(eq(orders.id, orderId));
@@ -637,6 +683,14 @@ function assertSameRequest(storedHash: string, requestHash: string): void {
       422,
     );
   }
+}
+
+function salesRange(range: { start: Date; end: Date; locationId?: string }): SQL | undefined {
+  return and(
+    sql`${orders.createdAt} >= ${range.start.toISOString()}`,
+    sql`${orders.createdAt} < ${range.end.toISOString()}`,
+    range.locationId ? eq(orders.locationId, range.locationId) : undefined,
+  );
 }
 
 async function lock(tx: Tx, key: string): Promise<void> {
