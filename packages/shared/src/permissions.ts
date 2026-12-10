@@ -28,6 +28,12 @@ export const PERMISSIONS = [
   'inventory:adjust',
   'inventory:receive',
   'inventory:sell',
+  'sales:read',
+  'sales:create',
+  'sales:return',
+  'sales:discount',
+  'customers:read',
+  'customers:manage',
   'audit:read',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -45,10 +51,23 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'inventory:adjust',
     'inventory:receive',
     'inventory:sell',
+    'sales:read',
+    'sales:create',
+    'sales:return',
+    'sales:discount',
+    'customers:read',
+    'customers:manage',
   ],
-  cashier: [...READ_ALL, 'inventory:sell'],
-  accountant: [...READ_ALL, 'audit:read'],
-  auditor: [...READ_ALL, 'users:read', 'audit:read'],
+  cashier: [
+    ...READ_ALL,
+    'inventory:sell',
+    'sales:read',
+    'sales:create',
+    'customers:read',
+    'customers:manage',
+  ],
+  accountant: [...READ_ALL, 'sales:read', 'customers:read', 'audit:read'],
+  auditor: [...READ_ALL, 'users:read', 'sales:read', 'customers:read', 'audit:read'],
 };
 
 export function hasPermission(roles: readonly Role[], permission: Permission): boolean {
