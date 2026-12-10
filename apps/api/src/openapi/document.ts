@@ -11,6 +11,8 @@ const ERROR_TEXT: Record<number, string> = {
   404: 'Not found in your shop (NOT_FOUND)',
   409: 'Conflicts with existing data or not enough stock (CONFLICT, INSUFFICIENT_STOCK)',
   422: 'Idempotency-Key reused with a different request (IDEMPOTENCY_KEY_REUSED)',
+  412: 'The item changed since you read it; reload and retry (PRECONDITION_FAILED)',
+  428: 'Send If-Match with the ETag you last read (PRECONDITION_REQUIRED)',
   429: 'Too many requests (RATE_LIMITED)',
   503: 'Service unavailable',
 };

@@ -15,6 +15,7 @@ import { InventoryModule } from './modules/inventory';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { PlatformModule } from './modules/platform';
 import { PurchasingModule } from './modules/purchasing';
+import { ReportsModule } from './modules/reports';
 import { OpenApiController } from './openapi/openapi.controller';
 import { SalesModule } from './modules/sales';
 import { CountsModule } from './modules/counts';
@@ -68,6 +69,7 @@ export class AppModule implements NestModule {
         InventoryModule,
         OnboardingModule,
         PurchasingModule,
+        ReportsModule,
         SalesModule,
         CountsModule,
         TransfersModule,

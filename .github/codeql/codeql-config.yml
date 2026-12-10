@@ -1,0 +1,9 @@
+name: IMS CodeQL config
+queries:
+  - uses: security-extended
+query-filters:
+  # The optional breached-password check (password-policy.service.ts) must send a SHA-1
+  # prefix to the Have I Been Pwned range API: that is the protocol (k-anonymity), not
+  # password storage. Stored passwords use argon2id (password.service.ts), covered by tests.
+  - exclude:
+      id: js/insufficient-password-hash

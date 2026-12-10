@@ -45,6 +45,7 @@ export const variantSchema = z.object({
   active: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,
+  etag: z.string().describe('Send as If-Match when editing'),
 });
 
 export const variantSummarySchema = z.object({
@@ -72,7 +73,21 @@ export const styleSchema = z.object({
   active: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,
+  etag: z.string().describe('Send as If-Match when editing'),
   variants: z.array(variantSchema),
+});
+
+export const labelSchema = z.object({
+  variantId: id,
+  styleName: z.string(),
+  brand: z.string().nullable(),
+  sku: z.string(),
+  color: z.string(),
+  size: z.string(),
+  width: z.string().nullable(),
+  barcode: z.string().nullable(),
+  priceMinor: z.number().int().nullable(),
+  currency: z.string(),
 });
 
 export const stockBalanceSchema = z.object({
