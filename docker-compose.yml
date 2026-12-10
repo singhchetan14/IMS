@@ -63,6 +63,7 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PASSWORD_BREACH_API: ${PASSWORD_BREACH_API:-false}
+      OUTBOX_RELAY_ENABLED: ${OUTBOX_RELAY_ENABLED:-true}
     # Reached through the web (Caddy) service. Published on the host's loopback only,
     # for diagnostics such as: curl http://127.0.0.1:3000/health/ready
     ports:

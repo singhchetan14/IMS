@@ -33,6 +33,10 @@ export const envSchema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   /** Also check passwords against the Have I Been Pwned range API (needs internet). */
   PASSWORD_BREACH_API: bool.default(false),
+  /** Publish outbox events to the event bus from this process. */
+  OUTBOX_RELAY_ENABLED: bool.default(false),
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
+  OUTBOX_RELAY_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
