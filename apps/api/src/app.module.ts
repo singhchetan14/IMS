@@ -1,0 +1,79 @@
+import { DynamicModule, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
+import { randomUUID } from 'node:crypto';
+import { CsrfMiddleware } from './common/csrf.middleware';
+import { HttpExceptionFilter } from './common/http-exception.filter';
+import { ENV, type Env } from './config/env';
+import { DatabaseModule } from './db/database.module';
+import { AuditModule } from './modules/audit';
+import { CatalogModule } from './modules/catalog';
+import { HealthModule } from './modules/health/health.module';
+import { IdentityModule } from './modules/identity';
+import { InventoryModule } from './modules/inventory';
+import { OnboardingModule } from './modules/onboarding/onboarding.module';
+import { PlatformModule } from './modules/platform';
+
+@Module({})
+export class AppModule implements NestModule {
+  static forRoot(env: Env): DynamicModule {
+    return {
+      module: AppModule,
+      global: true,
+      imports: [
+        LoggerModule.forRoot({
+          pinoHttp: {
+            level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL,
+            genReqId: (req, res) => {
+              const incoming = req.headers['x-request-id'];
+              const id =
+                typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming)
+                  ? incoming
+                  : randomUUID();
+              res.setHeader('x-request-id', id);
+              return id;
+            },
+            // Never log credentials, tokens or cookies.
+            redact: {
+              paths: [
+                'req.headers.authorization',
+                'req.headers.cookie',
+                'res.headers["set-cookie"]',
+                '*.password',
+              ],
+              censor: '[redacted]',
+            },
+            transport:
+              env.NODE_ENV === 'development'
+                ? { target: 'pino-pretty', options: { singleLine: true } }
+                : undefined,
+          },
+        }),
+        ThrottlerModule.forRoot({
+          throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
+          // Integration tests sign up many shops from one address.
+          skipIf: () => env.NODE_ENV === 'test',
+        }),
+        DatabaseModule,
+        PlatformModule,
+        AuditModule,
+        IdentityModule,
+        CatalogModule,
+        InventoryModule,
+        OnboardingModule,
+        HealthModule,
+      ],
+      providers: [
+        { provide: ENV, useValue: env },
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_FILTER, useClass: HttpExceptionFilter },
+      ],
+      exports: [ENV],
+    };
+  }
+
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(CsrfMiddleware).forRoutes('*path');
+  }
+}

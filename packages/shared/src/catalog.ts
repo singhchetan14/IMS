@@ -30,7 +30,7 @@ export const createStyleSchema = z.strictObject({
   sizeSystem: z.enum(SIZE_SYSTEMS).default('US'),
   /** Price in minor units (cents) to avoid floating point errors. */
   priceMinor: z.number().int().nonnegative().max(100_000_000).optional(),
-  currency: z.string().length(3).toUpperCase().default('USD'),
+  currency: z.string().length(3).toUpperCase().default('NPR'),
   variants: z.array(variantInputSchema).min(1).max(500),
 });
 export type CreateStyleInput = z.infer<typeof createStyleSchema>;
