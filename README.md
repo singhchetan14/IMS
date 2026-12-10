@@ -107,10 +107,24 @@ pnpm dev                                             # API on :3000, web on :517
 | `pnpm typecheck`            | TypeScript in every package                         |
 | `pnpm build`                | Builds every package in dependency order            |
 | `pnpm db:generate`          | Generates a migration from schema changes           |
+| `pnpm db:seed`              | Adds the demo shoe shop (see below)                 |
 
 Integration tests create a fresh `ims_test` database through `TEST_ADMIN_DATABASE_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and run against the real
 database as the `ims_app` role.
+
+### Demo shop
+
+`pnpm db:seed` creates a demo Kathmandu shoe shop (shop ID `demo-shoes`, owner
+`demo@example.com`) with a store, a warehouse, ten made-up styles in EU sizes 38–44 and
+opening stock. It uses the real services, so the audit log and stock ledger stay valid, and
+it does nothing if the shop already exists. Choose the owner's password yourself:
+
+```bash
+SEED_OWNER_PASSWORD='choose a long passphrase' pnpm db:seed
+```
+
+In Docker Compose: `docker compose run --rm -e SEED_OWNER_PASSWORD='...' api node dist/db/seed.js`.
 
 Try the API:
 
