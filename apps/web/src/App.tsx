@@ -12,6 +12,7 @@ import { Pos } from './pages/Pos';
 import { Products } from './pages/Products';
 import { Sales } from './pages/Sales';
 import { Purchasing } from './pages/Purchasing';
+import { Reorder } from './pages/Reorder';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { Stock } from './pages/Stock';
@@ -112,6 +113,14 @@ export function App() {
           element={
             <RequirePermission permission="purchasing:read">
               <Purchasing />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="reorder"
+          element={
+            <RequirePermission permission="replenishment:read">
+              <Reorder />
             </RequirePermission>
           }
         />

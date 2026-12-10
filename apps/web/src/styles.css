@@ -772,3 +772,48 @@ dialog::backdrop {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Owner dashboard and reorder points */
+.dash-card {
+  margin-top: 12px;
+}
+.dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.dash-head h2 {
+  margin: 0;
+}
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.stat-num {
+  overflow-wrap: anywhere;
+}
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 0;
+}
+fieldset legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.rule-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rule-grid th,
+.rule-grid td {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.rule-grid input {
+  width: 100%;
+  min-width: 56px;
+  max-width: 96px;
+}
