@@ -24,8 +24,15 @@ export function SignIn() {
     },
   });
 
+  const resend = useMutation({
+    mutationFn: () =>
+      api.post('/v1/auth/email/resend', { tenantSlug: form.tenantSlug, email: form.email }),
+  });
+  const unverified = login.error instanceof ApiError && login.error.code === 'EMAIL_NOT_VERIFIED';
+
   function submit(e: FormEvent) {
     e.preventDefault();
+    resend.reset();
     login.mutate();
   }
 
@@ -77,6 +84,24 @@ export function SignIn() {
           onChange={(e) => setForm({ ...form, password: e.target.value })}
         />
         <ErrorNote error={login.error} />
+        {unverified && (
+          <p>
+            {resend.isSuccess ? (
+              <span role="status">
+                If the address is waiting for confirmation, a new link is on its way.
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn small"
+                disabled={resend.isPending}
+                onClick={() => resend.mutate()}
+              >
+                Send the link again
+              </button>
+            )}
+          </p>
+        )}
         <button className="btn primary wide" type="submit" disabled={login.isPending}>
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </button>

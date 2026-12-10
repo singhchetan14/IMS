@@ -26,10 +26,19 @@ export function SignUp() {
     email: '',
     password: '',
   });
+  const [checkEmail, setCheckEmail] = useState<string | null>(null);
   const signup = useMutation({
-    mutationFn: () => api.post<{ user: SessionUser }>('/v1/onboarding/signup', form),
-    onSuccess: ({ user }) => {
-      setUser(user);
+    mutationFn: () =>
+      api.post<{ user: SessionUser } | { verificationRequired: true; email: string }>(
+        '/v1/onboarding/signup',
+        form,
+      ),
+    onSuccess: (res) => {
+      if ('verificationRequired' in res) {
+        setCheckEmail(res.email);
+        return;
+      }
+      setUser(res.user);
       navigate('/');
     },
   });
@@ -37,6 +46,27 @@ export function SignUp() {
   function submit(e: FormEvent) {
     e.preventDefault();
     signup.mutate();
+  }
+
+  if (checkEmail) {
+    return (
+      <div className="auth-page">
+        <div className="card auth-card" role="status">
+          <h1>Check your email</h1>
+          <p>
+            Your shop is ready. We sent a link to <strong>{checkEmail}</strong>. Open it to confirm
+            your address, then sign in with Shop ID <strong>{form.tenantSlug}</strong>.
+          </p>
+          <p className="muted">
+            The link works for 24 hours. No email? Check spam, or ask for a new link on the sign-in
+            page.
+          </p>
+          <Link className="btn primary wide" to="/signin">
+            Go to sign in
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (

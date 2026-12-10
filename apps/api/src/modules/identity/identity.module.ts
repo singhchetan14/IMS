@@ -13,6 +13,7 @@ import { PasswordService } from './password.service';
 import { SessionStateService } from './session-state.service';
 import { TokenService } from './token.service';
 import { UsersController } from './users.controller';
+import { EmailVerificationService } from './email-verification.service';
 
 @Module({
   imports: [
@@ -28,10 +29,11 @@ import { UsersController } from './users.controller';
     PasswordService,
     PasswordPolicyService,
     TokenService,
+    EmailVerificationService,
     SessionStateService,
     MfaService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [IdentityService],
+  exports: [IdentityService, EmailVerificationService],
 })
 export class IdentityModule {}

@@ -23,6 +23,7 @@ import { Transfers } from './pages/Transfers';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { Stock } from './pages/Stock';
+import { VerifyEmail } from './pages/VerifyEmail';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -59,6 +60,7 @@ export function App() {
           </GuestOnly>
         }
       />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route
         path="/signup"
         element={

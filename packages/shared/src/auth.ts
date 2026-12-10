@@ -34,6 +34,19 @@ export const loginSchema = z.strictObject({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/** Opens an email-verification link: the token is the `token` query parameter of the link. */
+export const verifyEmailSchema = z.strictObject({
+  token: z.string().min(40).max(200),
+});
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
+/** Asks for a new verification link. Always answers 202, so it reveals no accounts. */
+export const resendVerificationSchema = z.strictObject({
+  tenantSlug: tenantSlugSchema,
+  email: emailSchema,
+});
+export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
+
 export const createUserSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(120),
