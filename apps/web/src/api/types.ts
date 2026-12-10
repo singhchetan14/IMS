@@ -80,3 +80,99 @@ export interface AuditVerification {
 }
 
 export type { SessionUser };
+
+export type PaymentMethod = 'cash' | 'card' | 'esewa' | 'khalti' | 'fonepay' | 'other';
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  footNotes: string | null;
+  marketingConsent: boolean;
+  createdAt: string;
+}
+
+export interface SaleLine {
+  id: string;
+  lineNo: number;
+  variantId: string;
+  sku: string;
+  description: string;
+  quantity: number;
+  unitPriceMinor: number;
+  discountMinor: number;
+  lineTotalMinor: number;
+  vatMinor: number;
+  returnedQuantity: number;
+}
+
+export interface SalePayment {
+  id: string;
+  returnId: string | null;
+  method: PaymentMethod;
+  amountMinor: number;
+  reference: string | null;
+}
+
+export interface SaleReturnSummary {
+  id: string;
+  number: string;
+  returnedMinor: number;
+  exchangeMinor: number;
+  refundMinor: number;
+  createdAt: string;
+}
+
+export interface Sale {
+  id: string;
+  seq: number;
+  number: string;
+  locationId: string;
+  customerId: string | null;
+  status: 'completed' | 'partially_returned' | 'returned';
+  currency: string;
+  subtotalMinor: number;
+  discountMinor: number;
+  totalMinor: number;
+  vatMinor: number;
+  paidMinor: number;
+  changeMinor: number;
+  createdAt: string;
+  lines?: SaleLine[];
+  payments?: SalePayment[];
+  returns?: SaleReturnSummary[];
+}
+
+export interface Receipt {
+  shop: { name: string; panNumber: string | null; location: string | null };
+  number: string;
+  issuedAt: string;
+  issuedAtBs: string | null;
+  customer: { name: string } | null;
+  currency: string;
+  lines: {
+    lineNo: number;
+    sku: string;
+    description: string;
+    quantity: number;
+    unitPriceMinor: number;
+    discountMinor: number;
+    lineTotalMinor: number;
+    vatMinor: number;
+    returnedQuantity: number;
+  }[];
+  totals: {
+    subtotalMinor: number;
+    discountMinor: number;
+    taxableMinor: number;
+    vatMinor: number;
+    vatRatePercent: number;
+    totalMinor: number;
+    paidMinor: number;
+    changeMinor: number;
+  };
+  vatInclusive: boolean;
+  payments: { method: PaymentMethod; amountMinor: number; reference: string | null }[];
+  status: Sale['status'];
+}

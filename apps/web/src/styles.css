@@ -607,3 +607,127 @@ dialog::backdrop {
     animation: none !important;
   }
 }
+
+/* Mobile tab bar: scroll sideways when a role sees many sections */
+@media (max-width: 899px) {
+  .sidebar nav ul {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidebar nav li {
+    min-width: 64px;
+  }
+}
+
+/* Point of sale */
+.pos-grid {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .pos-grid {
+    grid-template-columns: 1fr 400px;
+    align-items: start;
+  }
+  .basket {
+    position: sticky;
+    top: 16px;
+  }
+}
+.scan input {
+  flex: 1;
+  font-size: 1.1rem;
+}
+.basket-lines li {
+  align-items: flex-start;
+  gap: 12px;
+}
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.qty-input {
+  width: 72px;
+}
+.discount input {
+  width: 90px;
+  margin-left: 4px;
+}
+.totals,
+.receipt-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0;
+}
+.totals dd,
+.receipt-totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.totals .grand,
+.receipt-totals .grand {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.pay-methods {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.pay-methods legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+/* Receipt */
+.receipt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.receipt-head {
+  text-align: center;
+  margin-bottom: 8px;
+}
+.receipt-lines td {
+  padding: 4px 0;
+  display: table-cell;
+  border-bottom: 1px dashed var(--border);
+}
+.receipt-lines tr {
+  display: table-row;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.receipt-lines td::before {
+  content: none;
+}
+.receipt-foot {
+  text-align: center;
+  margin-top: 10px;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt,
+  .receipt * {
+    visibility: visible;
+  }
+  .receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

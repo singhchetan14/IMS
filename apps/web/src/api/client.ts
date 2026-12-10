@@ -104,6 +104,8 @@ export function createApiClient(config: ApiClientConfig = {}) {
     get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
     post: <T>(path: string, body?: unknown, extra: Omit<RequestOptions, 'method' | 'body'> = {}) =>
       request<T>(path, { ...extra, method: 'POST', body }),
+    patch: <T>(path: string, body?: unknown, extra: Omit<RequestOptions, 'method' | 'body'> = {}) =>
+      request<T>(path, { ...extra, method: 'PATCH', body }),
   };
 }
 
