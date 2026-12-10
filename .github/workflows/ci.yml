@@ -132,6 +132,30 @@ jobs:
       # pnpm -r builds workspace packages in dependency order (shared first).
       - run: pnpm build
 
+  mobile:
+    name: Mobile app (Expo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      # A placeholder address: the smoke build only proves the bundle compiles.
+      EXPO_PUBLIC_API_URL: https://ims.example.com
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ims/shared build
+      - run: pnpm --filter @ims/mobile typecheck
+      - run: pnpm --filter @ims/mobile test
+      # Bundles the whole app with Metro (Android JS bundle), which catches broken imports,
+      # including @ims/shared resolution through the pnpm workspace.
+      - name: Export smoke build
+        run: pnpm --filter @ims/mobile export:smoke
+
   docker:
     name: Docker images (API and web)
     runs-on: ubuntu-latest
