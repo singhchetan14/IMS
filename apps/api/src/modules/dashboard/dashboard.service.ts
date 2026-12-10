@@ -33,7 +33,9 @@ export interface OwnerDashboard {
     }[];
     action: DashboardAction;
   } | null;
-  recentMovements: (StockMovement & { variant: VariantSummary | null })[];
+  recentMovements: (Omit<StockMovement, 'idempotencyKey' | 'requestHash'> & {
+    variant: VariantSummary | null;
+  })[];
 }
 
 const DUE_WITHIN_DAYS = 3;
@@ -120,7 +122,10 @@ export class DashboardService {
                 action: 'receive',
               }
             : null,
-          recentMovements: recent.map((m) => ({ ...m, variant: byId.get(m.variantId) ?? null })),
+          recentMovements: recent.map(({ idempotencyKey: _k, requestHash: _h, ...m }) => ({
+            ...m,
+            variant: byId.get(m.variantId) ?? null,
+          })),
         };
       },
       { isolationLevel: 'repeatable read' },

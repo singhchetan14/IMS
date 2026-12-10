@@ -549,6 +549,17 @@ export class SalesService {
           sku: v.sku,
         });
       }
+      // Charging less than the catalog price is a discount by another name (OWASP API5):
+      // only roles that may discount may override a set price.
+      if (
+        l.unitPriceMinor !== undefined &&
+        v.priceMinor !== null &&
+        v.priceMinor !== undefined &&
+        l.unitPriceMinor !== v.priceMinor &&
+        !hasPermission(auth.roles, 'sales:discount')
+      ) {
+        throw forbidden('Your role cannot change the price');
+      }
       const discountMinor = l.discountMinor ?? 0;
       if (discountMinor > 0 && !hasPermission(auth.roles, 'sales:discount')) {
         throw forbidden('Your role cannot give discounts');

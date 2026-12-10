@@ -3574,12 +3574,6 @@
                             "null"
                           ]
                         },
-                        "idempotencyKey": {
-                          "type": "string"
-                        },
-                        "requestHash": {
-                          "type": "string"
-                        },
                         "balanceAfter": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -3607,8 +3601,6 @@
                         "note",
                         "referenceType",
                         "referenceId",
-                        "idempotencyKey",
-                        "requestHash",
                         "balanceAfter",
                         "createdBy",
                         "createdAt"
@@ -3739,12 +3731,6 @@
                             "null"
                           ]
                         },
-                        "idempotencyKey": {
-                          "type": "string"
-                        },
-                        "requestHash": {
-                          "type": "string"
-                        },
                         "balanceAfter": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -3772,8 +3758,6 @@
                         "note",
                         "referenceType",
                         "referenceId",
-                        "idempotencyKey",
-                        "requestHash",
                         "balanceAfter",
                         "createdBy",
                         "createdAt"
@@ -4030,12 +4014,6 @@
                               "null"
                             ]
                           },
-                          "idempotencyKey": {
-                            "type": "string"
-                          },
-                          "requestHash": {
-                            "type": "string"
-                          },
                           "balanceAfter": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -4063,8 +4041,6 @@
                           "note",
                           "referenceType",
                           "referenceId",
-                          "idempotencyKey",
-                          "requestHash",
                           "balanceAfter",
                           "createdBy",
                           "createdAt"

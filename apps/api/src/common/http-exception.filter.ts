@@ -55,6 +55,23 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     }
 
+    if (status === 401 || status === 403) {
+      // Failed authentication and authorisation are security events: log who, what and where,
+      // so repeated probing (for example cross-tenant id guessing) can be alerted on.
+      const user = (req as Request & { user?: { id: string; tenantId: string } }).user;
+      this.logger.warn(
+        {
+          event: status === 401 ? 'auth.unauthenticated' : 'auth.forbidden',
+          requestId,
+          method: req.method,
+          path: req.path,
+          userId: user?.id,
+          tenantId: user?.tenantId,
+          ip: req.ip,
+        },
+        'Access denied',
+      );
+    }
     if (status >= 500) {
       this.logger.error({ err: exception, requestId }, 'Unhandled error');
     }

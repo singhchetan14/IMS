@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { createUserSchema, type CreateUserInput } from '@ims/shared';
 import {
   type AuthUser,
@@ -20,6 +21,8 @@ export class UsersController {
     return { items: await this.identity.listUsers(user) };
   }
 
+  // Heavy or sensitive writes get a tighter per-client limit than the default.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   @RequirePermissions('users:manage')
   async create(
