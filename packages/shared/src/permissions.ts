@@ -36,6 +36,8 @@ export const PERMISSIONS = [
   'customers:manage',
   'purchasing:read',
   'purchasing:manage',
+  'replenishment:read',
+  'replenishment:manage',
   'counts:count',
   'counts:manage',
   'transfers:manage',
@@ -55,6 +57,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'inventory:receive',
     'purchasing:read',
     'purchasing:manage',
+    'replenishment:read',
+    'replenishment:manage',
     'reports:read',
   ],
   warehouse: [
@@ -62,6 +66,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'inventory:receive',
     'inventory:adjust',
     'purchasing:read',
+    'replenishment:read',
     'counts:count',
     'counts:manage',
     'transfers:manage',
@@ -69,6 +74,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   store_manager: [
     ...READ_ALL,
     'users:read',
+    'replenishment:read',
     'inventory:adjust',
     'inventory:receive',
     'inventory:sell',

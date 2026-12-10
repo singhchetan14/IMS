@@ -106,6 +106,8 @@ export function createApiClient(config: ApiClientConfig = {}) {
       request<T>(path, { ...extra, method: 'POST', body }),
     patch: <T>(path: string, body?: unknown, extra: Omit<RequestOptions, 'method' | 'body'> = {}) =>
       request<T>(path, { ...extra, method: 'PATCH', body }),
+    put: <T>(path: string, body?: unknown, extra: Omit<RequestOptions, 'method' | 'body'> = {}) =>
+      request<T>(path, { ...extra, method: 'PUT', body }),
   };
 }
 

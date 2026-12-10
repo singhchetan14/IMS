@@ -12,6 +12,7 @@ export default defineConfig({
     'platform',
     'purchasing',
     'sales',
+    'replenishment',
     'counts',
     'transfers',
   ],

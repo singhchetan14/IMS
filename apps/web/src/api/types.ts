@@ -229,6 +229,74 @@ export interface PurchaseOrder extends PurchaseOrderSummary {
   receipts: { id: string; createdAt: string; lines: { orderLineId: string; quantity: number }[] }[];
 }
 
+// ---------------------------------------------------------------- replenishment and dashboard
+
+export interface EffectiveRule {
+  min: number;
+  max: number;
+  reorderPoint: number;
+  preferredSupplierId: string | null;
+  source: 'rule' | 'default';
+}
+
+export interface LowStockItem {
+  variantId: string;
+  locationId: string;
+  variant: VariantSummary | null;
+  onHand: number;
+  available: number;
+  onOrder: number;
+  rule: EffectiveRule;
+  suggestedQuantity: number;
+}
+
+export interface ReorderRule {
+  variantId: string;
+  locationId: string;
+  min: number;
+  max: number;
+  reorderPoint: number;
+  preferredSupplierId: string | null;
+  active: boolean;
+  variant: VariantSummary | null;
+}
+
+export interface DefaultRule {
+  reorderPoint: number;
+  max: number;
+}
+
+export interface DraftOrdersResult {
+  orders: { id: string; number: string; supplierId: string; supplierName: string; lines: number }[];
+  skipped: { variantId: string; locationId: string; reason: 'no_supplier' | 'nothing_to_order' }[];
+}
+
+export type DashboardAction = 'sell' | 'reorder' | 'receive' | 'view_stock';
+
+export interface OwnerDashboard {
+  date: string;
+  locationId: string | null;
+  sales: { count: number; totalMinor: number; vatMinor: number; action: DashboardAction } | null;
+  topSelling: { variant: VariantSummary | null; quantity: number; totalMinor: number }[] | null;
+  lowStock: {
+    count: number;
+    items: (LowStockItem & { soldLast30Days: number })[];
+    action: DashboardAction;
+  };
+  purchaseOrdersDue: {
+    count: number;
+    items: {
+      id: string;
+      number: string;
+      supplierName: string;
+      expectedDate: string | null;
+      status: string;
+    }[];
+    action: DashboardAction;
+  } | null;
+  recentMovements: (Movement & { variant: VariantSummary | null })[];
+}
+
 export type CountStatus = 'draft' | 'counting' | 'review' | 'posted' | 'cancelled';
 
 export interface CountSummary {

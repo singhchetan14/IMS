@@ -27,6 +27,18 @@ export interface BalanceRow extends StockBalance {
   variant: VariantSummary | null;
 }
 
+/**
+ * Called inside the transaction of every new (not replayed) stock movement. Lets other modules
+ * react to stock changes (for example low-stock alerts) without the inventory module depending
+ * on them. A listener that throws rolls back the movement, so listeners must only fail for
+ * real errors.
+ */
+export type StockChangeListener = (
+  tx: Tx,
+  auth: Pick<AuthUser, 'id' | 'tenantId'>,
+  change: { movement: StockMovement; balance: StockBalance },
+) => Promise<void>;
+
 export interface LedgerMismatch {
   variantId: string;
   locationId: string;
@@ -41,6 +53,8 @@ export interface LedgerMismatch {
  */
 @Injectable()
 export class InventoryService {
+  private readonly listeners: StockChangeListener[] = [];
+
   constructor(
     private readonly db: DatabaseService,
     private readonly catalog: CatalogService,
@@ -222,7 +236,44 @@ export class InventoryService {
       after: { onHand: updated.onHand, quantity: input.quantity, reason: input.reason },
       meta,
     });
+    for (const listener of this.listeners) await listener(tx, auth, { movement, balance });
     return { movement, balance, replayed: false };
+  }
+
+  /** Public API for other modules: be told about each new stock movement (see StockChangeListener). */
+  onStockChange(listener: StockChangeListener): void {
+    this.listeners.push(listener);
+  }
+
+  /** Public API for other modules: balances of the current tenant, optionally filtered. */
+  async balancesFilteredInTx(
+    tx: Tx,
+    filter: { locationId?: string; variantIds?: string[] } = {},
+  ): Promise<StockBalance[]> {
+    const conditions: SQL[] = [];
+    if (filter.locationId) conditions.push(eq(stockBalances.locationId, filter.locationId));
+    if (filter.variantIds) {
+      if (filter.variantIds.length === 0) return [];
+      conditions.push(inArray(stockBalances.variantId, filter.variantIds));
+    }
+    const rows = await tx
+      .select()
+      .from(stockBalances)
+      .where(conditions.length ? and(...conditions) : undefined);
+    return rows.map(toBalance);
+  }
+
+  /** Public API for other modules: the latest stock movements. */
+  async recentMovementsInTx(
+    tx: Tx,
+    opts: { limit: number; locationId?: string },
+  ): Promise<StockMovement[]> {
+    return tx
+      .select()
+      .from(stockMovements)
+      .where(opts.locationId ? eq(stockMovements.locationId, opts.locationId) : undefined)
+      .orderBy(desc(stockMovements.seq))
+      .limit(opts.limit);
   }
 
   /** Public API for other modules: current balances of several items at one location. */

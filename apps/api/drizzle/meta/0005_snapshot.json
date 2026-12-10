@@ -412,14 +412,10 @@
         "variants_style_id_styles_id_fk": {
           "name": "variants_style_id_styles_id_fk",
           "tableFrom": "variants",
-          "columnsFrom": [
-            "style_id"
-          ],
+          "columnsFrom": ["style_id"],
           "tableTo": "styles",
           "schemaTo": "catalog",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -529,28 +525,20 @@
         "refresh_tokens_tenant_id_tenants_id_fk": {
           "name": "refresh_tokens_tenant_id_tenants_id_fk",
           "tableFrom": "refresh_tokens",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
           "schemaTo": "identity",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         },
         "refresh_tokens_user_id_users_id_fk": {
           "name": "refresh_tokens_user_id_users_id_fk",
           "tableFrom": "refresh_tokens",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -747,14 +735,10 @@
         "users_tenant_id_tenants_id_fk": {
           "name": "users_tenant_id_tenants_id_fk",
           "tableFrom": "users",
-          "columnsFrom": [
-            "tenant_id"
-          ],
+          "columnsFrom": ["tenant_id"],
           "tableTo": "tenants",
           "schemaTo": "identity",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -901,14 +885,10 @@
         "stock_balances_location_id_locations_id_fk": {
           "name": "stock_balances_location_id_locations_id_fk",
           "tableFrom": "stock_balances",
-          "columnsFrom": [
-            "location_id"
-          ],
+          "columnsFrom": ["location_id"],
           "tableTo": "locations",
           "schemaTo": "inventory",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -916,11 +896,7 @@
       "compositePrimaryKeys": {
         "stock_balances_tenant_id_variant_id_location_id_pk": {
           "name": "stock_balances_tenant_id_variant_id_location_id_pk",
-          "columns": [
-            "tenant_id",
-            "variant_id",
-            "location_id"
-          ]
+          "columns": ["tenant_id", "variant_id", "location_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1104,14 +1080,10 @@
         "stock_movements_location_id_locations_id_fk": {
           "name": "stock_movements_location_id_locations_id_fk",
           "tableFrom": "stock_movements",
-          "columnsFrom": [
-            "location_id"
-          ],
+          "columnsFrom": ["location_id"],
           "tableTo": "locations",
           "schemaTo": "inventory",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "no action"
         }
@@ -2795,62 +2767,32 @@
     "identity.plan_tier": {
       "name": "plan_tier",
       "schema": "identity",
-      "values": [
-        "starter",
-        "growth",
-        "enterprise"
-      ]
+      "values": ["starter", "growth", "enterprise"]
     },
     "identity.tenant_status": {
       "name": "tenant_status",
       "schema": "identity",
-      "values": [
-        "active",
-        "suspended",
-        "closed"
-      ]
+      "values": ["active", "suspended", "closed"]
     },
     "inventory.location_type": {
       "name": "location_type",
       "schema": "inventory",
-      "values": [
-        "store",
-        "warehouse",
-        "display",
-        "in_transit"
-      ]
+      "values": ["store", "warehouse", "display", "in_transit"]
     },
     "purchasing.purchase_order_status": {
       "name": "purchase_order_status",
       "schema": "purchasing",
-      "values": [
-        "draft",
-        "ordered",
-        "partially_received",
-        "received",
-        "cancelled"
-      ]
+      "values": ["draft", "ordered", "partially_received", "received", "cancelled"]
     },
     "sales.order_status": {
       "name": "order_status",
       "schema": "sales",
-      "values": [
-        "completed",
-        "partially_returned",
-        "returned"
-      ]
+      "values": ["completed", "partially_returned", "returned"]
     },
     "sales.payment_method": {
       "name": "payment_method",
       "schema": "sales",
-      "values": [
-        "cash",
-        "card",
-        "esewa",
-        "khalti",
-        "fonepay",
-        "other"
-      ]
+      "values": ["cash", "card", "esewa", "khalti", "fonepay", "other"]
     }
   },
   "schemas": {

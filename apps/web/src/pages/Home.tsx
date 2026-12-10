@@ -1,37 +1,38 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api, type BalanceRow, type Location, type Movement, type Style } from '../api';
+import {
+  api,
+  type DraftOrdersResult,
+  type OwnerDashboard,
+  type Supplier,
+  type VariantSummary,
+} from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { Dialog, Empty, ErrorNote, Loading } from '../components/ui';
+import { formatMoney } from '../lib/money';
+import { describeDraftOrders } from './reorderShared';
+import { reasonLabel } from './stockShared';
 import { LanguageSwitch } from '../components/LanguageSwitch';
-import { Empty, ErrorNote } from '../components/ui';
-import { LOW_STOCK_THRESHOLD, reasonLabel } from './stockShared';
 
+function itemLabel(v: VariantSummary | null): string {
+  if (!v) return 'Item';
+  return [v.styleName, v.color, v.size, v.width].filter(Boolean).join(' · ');
+}
+
+/** The owner's home screen: one card per thing to do today, each with one button. */
 export function Home() {
   const { user, can, signOut } = useAuth();
   const navigate = useNavigate();
-  const styles = useQuery({
-    queryKey: ['styles', ''],
-    queryFn: () => api.get<{ items: Style[] }>('/v1/catalog/styles?limit=200'),
-    enabled: can('catalog:read'),
-  });
-  const locations = useQuery({
-    queryKey: ['locations'],
-    queryFn: () => api.get<{ items: Location[] }>('/v1/inventory/locations'),
-    enabled: can('locations:read'),
-  });
-  const balances = useQuery({
-    queryKey: ['balances'],
-    queryFn: () => api.get<{ items: BalanceRow[] }>('/v1/inventory/balances?limit=500'),
+  const [reorderOpen, setReorderOpen] = useState(false);
+  const dashboard = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => api.get<OwnerDashboard>('/v1/dashboard/today'),
     enabled: can('inventory:read'),
+    refetchInterval: 60_000,
   });
-  const movements = useQuery({
-    queryKey: ['movements', 'recent'],
-    queryFn: () => api.get<{ items: Movement[] }>('/v1/inventory/movements?limit=8'),
-    enabled: can('inventory:read'),
-  });
-
-  const low = (balances.data?.items ?? []).filter((b) => b.available <= LOW_STOCK_THRESHOLD);
-  const skuById = new Map((balances.data?.items ?? []).map((b) => [b.variantId, b.variant?.sku]));
+  const d = dashboard.data;
+  const canReorder = can('replenishment:manage') && can('purchasing:manage');
 
   return (
     <section>
@@ -53,60 +54,217 @@ export function Home() {
         </button>
       </header>
 
-      <div className="stats">
-        <Link className="stat card" to="/products">
-          <span className="stat-num">{styles.data?.items.length ?? '–'}</span>
-          <span className="stat-label">Products</span>
-        </Link>
-        <Link className="stat card" to="/locations">
-          <span className="stat-num">{locations.data?.items.length ?? '–'}</span>
-          <span className="stat-label">Locations</span>
-        </Link>
-        <Link className={`stat card ${low.length ? 'warn' : ''}`} to="/stock?filter=low">
-          <span className="stat-num">{balances.data ? low.length : '–'}</span>
-          <span className="stat-label">Low stock</span>
-        </Link>
-      </div>
+      <ErrorNote error={dashboard.error} />
+      {dashboard.isLoading && <Loading />}
 
-      <ErrorNote error={styles.error ?? balances.error ?? movements.error} />
+      {d && (
+        <>
+          <div className="stats">
+            {d.sales && (
+              <div className="stat card">
+                <span className="stat-num">{formatMoney(d.sales.totalMinor)}</span>
+                <span className="stat-label">
+                  Sales today · {d.sales.count} {d.sales.count === 1 ? 'sale' : 'sales'}
+                </span>
+              </div>
+            )}
+            <Link className={`stat card ${d.lowStock.count ? 'warn' : ''}`} to="/stock?filter=low">
+              <span className="stat-num">{d.lowStock.count}</span>
+              <span className="stat-label">Low stock</span>
+            </Link>
+            {d.purchaseOrdersDue && (
+              <Link className="stat card" to="/purchasing">
+                <span className="stat-num">{d.purchaseOrdersDue.count}</span>
+                <span className="stat-label">Deliveries due</span>
+              </Link>
+            )}
+          </div>
 
-      <div className="card">
-        <h2>Low stock</h2>
-        {low.length === 0 ? (
-          <Empty>Nothing is running low.</Empty>
-        ) : (
-          <ul className="list">
-            {low.slice(0, 6).map((b) => (
-              <li key={`${b.variantId}:${b.locationId}`}>
-                <span>
-                  {b.variant?.styleName} · {b.variant?.color} · {b.variant?.size}
-                </span>
-                <span className="badge warn">{b.available} left</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          <div className="card dash-card">
+            <div className="dash-head">
+              <h2>Low stock</h2>
+              {canReorder && d.lowStock.count > 0 ? (
+                <button
+                  type="button"
+                  className="btn primary small"
+                  onClick={() => setReorderOpen(true)}
+                >
+                  Reorder
+                </button>
+              ) : (
+                <Link className="btn small" to="/stock?filter=low">
+                  View stock
+                </Link>
+              )}
+            </div>
+            {d.lowStock.items.length === 0 ? (
+              <Empty>Nothing is running low.</Empty>
+            ) : (
+              <ul className="list">
+                {d.lowStock.items.map((i) => (
+                  <li key={`${i.variantId}:${i.locationId}`}>
+                    <span>
+                      {itemLabel(i.variant)}
+                      {i.soldLast30Days > 0 && (
+                        <small className="muted"> · {i.soldLast30Days} sold in 30 days</small>
+                      )}
+                    </span>
+                    <span className="badge warn">
+                      {i.available} left{i.onOrder ? ` · ${i.onOrder} on order` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
-      <div className="card">
-        <h2>Recent stock changes</h2>
-        {movements.data?.items.length ? (
-          <ul className="list">
-            {movements.data.items.map((m) => (
-              <li key={m.id}>
-                <span>
-                  {reasonLabel(m.reason)} · {skuById.get(m.variantId) ?? 'Item'}
-                </span>
-                <span className={m.quantity > 0 ? 'qty in' : 'qty out'}>
-                  {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>No stock changes yet. Add a product, then receive stock.</Empty>
-        )}
-      </div>
+          {d.sales && (
+            <div className="card dash-card">
+              <div className="dash-head">
+                <h2>Best sellers today</h2>
+                {can('sales:create') && (
+                  <Link className="btn small" to="/sell">
+                    New sale
+                  </Link>
+                )}
+              </div>
+              {d.topSelling?.length ? (
+                <ul className="list">
+                  {d.topSelling.map((t, i) => (
+                    <li key={t.variant?.id ?? i}>
+                      <span>{itemLabel(t.variant)}</span>
+                      <span className="qty">
+                        {t.quantity} · {formatMoney(t.totalMinor)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>No sales yet today.</Empty>
+              )}
+            </div>
+          )}
+
+          {d.purchaseOrdersDue && (
+            <div className="card dash-card">
+              <div className="dash-head">
+                <h2>Deliveries due</h2>
+                <Link className="btn small" to="/purchasing">
+                  Receive
+                </Link>
+              </div>
+              {d.purchaseOrdersDue.items.length ? (
+                <ul className="list">
+                  {d.purchaseOrdersDue.items.map((o) => (
+                    <li key={o.id}>
+                      <span>
+                        {o.number} · {o.supplierName}
+                      </span>
+                      <span className="muted">{o.expectedDate ?? 'No date'}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>No deliveries due in the next 3 days.</Empty>
+              )}
+            </div>
+          )}
+
+          <div className="card dash-card">
+            <h2>Recent stock changes</h2>
+            {d.recentMovements.length ? (
+              <ul className="list">
+                {d.recentMovements.map((m) => (
+                  <li key={m.id}>
+                    <span>
+                      {reasonLabel(m.reason)} · {m.variant?.sku ?? 'Item'}
+                    </span>
+                    <span className={m.quantity > 0 ? 'qty in' : 'qty out'}>
+                      {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No stock changes yet. Add a product, then receive stock.</Empty>
+            )}
+          </div>
+        </>
+      )}
+
+      <Dialog title="Reorder low stock" open={reorderOpen} onClose={() => setReorderOpen(false)}>
+        <ReorderForm onDone={() => setReorderOpen(false)} />
+      </Dialog>
     </section>
+  );
+}
+
+function ReorderForm({ onDone }: { onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const [supplierId, setSupplierId] = useState('');
+  const suppliers = useQuery({
+    queryKey: ['suppliers'],
+    queryFn: () => api.get<{ items: Supplier[] }>('/v1/purchasing/suppliers?limit=200'),
+  });
+  const create = useMutation({
+    mutationFn: () =>
+      api.post<DraftOrdersResult>(
+        '/v1/replenishment/draft-orders',
+        supplierId ? { fallbackSupplierId: supplierId } : {},
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+    },
+  });
+
+  if (create.data) {
+    return (
+      <div className="stack">
+        <p role="status">{describeDraftOrders(create.data)}</p>
+        <div className="row">
+          <Link className="btn primary" to="/purchasing" onClick={onDone}>
+            Review orders
+          </Link>
+          <button type="button" className="btn ghost" onClick={onDone}>
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        create.mutate();
+      }}
+    >
+      <p className="muted">
+        Draft purchase orders are made for everything low, filling each item up to its maximum.
+        Nothing is sent to suppliers until you place the order.
+      </p>
+      <div className="field">
+        <label htmlFor="reorder-supplier">Supplier for items without a preferred one</label>
+        <select
+          id="reorder-supplier"
+          value={supplierId}
+          onChange={(e) => setSupplierId(e.target.value)}
+        >
+          <option value="">Skip those items</option>
+          {suppliers.data?.items.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ErrorNote error={create.error ?? suppliers.error} />
+      <button type="submit" className="btn primary wide" disabled={create.isPending}>
+        {create.isPending ? 'Creating…' : 'Create draft orders'}
+      </button>
+    </form>
   );
 }

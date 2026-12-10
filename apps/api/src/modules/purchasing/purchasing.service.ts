@@ -167,7 +167,20 @@ export class PurchasingService {
     input: CreatePurchaseOrderInput,
     meta: RequestMeta,
   ): Promise<PurchaseOrderView> {
-    return this.db.withTenant(auth.tenantId, async (tx) => {
+    return this.db.withTenant(auth.tenantId, (tx) => this.createOrderInTx(tx, auth, input, meta));
+  }
+
+  /**
+   * Public API for other modules (replenishment): creates a draft purchase order inside the
+   * caller's tenant transaction.
+   */
+  async createOrderInTx(
+    tx: Tx,
+    auth: Pick<AuthUser, 'id' | 'tenantId'>,
+    input: CreatePurchaseOrderInput,
+    meta: RequestMeta,
+  ): Promise<PurchaseOrderView> {
+    {
       const [supplier] = await tx
         .select()
         .from(suppliers)
@@ -231,7 +244,76 @@ export class PurchasingService {
         meta,
       });
       return this.view(tx, order.id);
-    });
+    }
+  }
+
+  // ---------------------------------------------------------------- read API for other modules
+
+  /**
+   * Quantities still to arrive per item and location, from purchase orders that are draft,
+   * ordered or partially received. Drafts count, so creating suggested orders twice does not
+   * order the same pairs twice. Key: `${variantId}:${locationId}`.
+   */
+  async onOrderInTx(tx: Tx, filter: { locationId?: string } = {}): Promise<Map<string, number>> {
+    const conditions: SQL[] = [
+      inArray(purchaseOrders.status, ['draft', 'ordered', 'partially_received']),
+    ];
+    if (filter.locationId) conditions.push(eq(purchaseOrders.locationId, filter.locationId));
+    const rows = await tx
+      .select({
+        variantId: purchaseOrderLines.variantId,
+        locationId: purchaseOrders.locationId,
+        outstanding: sql<number>`sum(${purchaseOrderLines.quantityOrdered} - ${purchaseOrderLines.quantityReceived})::int`,
+      })
+      .from(purchaseOrderLines)
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderLines.orderId))
+      .where(and(...conditions))
+      .groupBy(purchaseOrderLines.variantId, purchaseOrders.locationId);
+    return new Map(rows.map((r) => [`${r.variantId}:${r.locationId}`, Number(r.outstanding)]));
+  }
+
+  /** The unit cost each item was last ordered at (paisa, excluding VAT). */
+  async lastUnitCostsInTx(tx: Tx, variantIds: string[]): Promise<Map<string, number>> {
+    if (variantIds.length === 0) return new Map();
+    const rows = await tx
+      .selectDistinctOn([purchaseOrderLines.variantId], {
+        variantId: purchaseOrderLines.variantId,
+        unitCostMinor: purchaseOrderLines.unitCostMinor,
+      })
+      .from(purchaseOrderLines)
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderLines.orderId))
+      .where(inArray(purchaseOrderLines.variantId, variantIds))
+      .orderBy(purchaseOrderLines.variantId, desc(purchaseOrders.seq));
+    return new Map(rows.map((r) => [r.variantId, r.unitCostMinor]));
+  }
+
+  /** Active suppliers by id (inactive or unknown ids are left out). */
+  async activeSuppliersInTx(tx: Tx, ids: string[]): Promise<Supplier[]> {
+    if (ids.length === 0) return [];
+    return tx
+      .select()
+      .from(suppliers)
+      .where(and(inArray(suppliers.id, ids), eq(suppliers.active, true)));
+  }
+
+  /** Open purchase orders expected on or before a date (YYYY-MM-DD), earliest first. */
+  async ordersDueInTx(
+    tx: Tx,
+    opts: { until: string; limit: number; locationId?: string },
+  ): Promise<(PurchaseOrder & { supplierName: string })[]> {
+    const conditions: SQL[] = [
+      inArray(purchaseOrders.status, ['ordered', 'partially_received']),
+      sql`${purchaseOrders.expectedDate} <= ${opts.until}`,
+    ];
+    if (opts.locationId) conditions.push(eq(purchaseOrders.locationId, opts.locationId));
+    const rows = await tx
+      .select({ order: purchaseOrders, supplierName: suppliers.name })
+      .from(purchaseOrders)
+      .innerJoin(suppliers, eq(suppliers.id, purchaseOrders.supplierId))
+      .where(and(...conditions))
+      .orderBy(asc(purchaseOrders.expectedDate), asc(purchaseOrders.seq))
+      .limit(opts.limit);
+    return rows.map((r) => ({ ...r.order, supplierName: r.supplierName }));
   }
 
   async markOrdered(auth: AuthUser, orderId: string, meta: RequestMeta) {

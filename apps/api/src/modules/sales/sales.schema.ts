@@ -81,6 +81,8 @@ export const orders = sales.table(
     uniqueIndex('orders_tenant_number_key').on(t.tenantId, t.number),
     uniqueIndex('orders_tenant_idempotency_key').on(t.tenantId, t.idempotencyKey),
     index('orders_customer_idx').on(t.tenantId, t.customerId),
+    // Dashboard and reports read sales by day.
+    index('orders_created_idx').on(t.tenantId, t.createdAt),
   ],
 );
 
