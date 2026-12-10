@@ -19,6 +19,7 @@ miscounts stock**.
 - [Self-hosting with Docker Compose](#self-hosting-with-docker-compose)
 - [Local development](#local-development)
 - [Project layout](#project-layout)
+- [Offline till](#offline-till)
 - [Security](#security)
 - [Backups and recovery](#backups-and-recovery)
 - [Roadmap](#roadmap)
@@ -169,6 +170,21 @@ scripts/backup/        Backup loop, restore, restore drill
 .github/               CI, security scans, templates, Dependabot
 ```
 
+## Offline till
+
+The till (Sell page) keeps working without internet. It is a PWA: a service worker keeps the
+app on the device, and the till keeps a copy of the catalog and stock in the browser.
+
+- Offline, sales are saved on the device with their own id and a **provisional receipt** is
+  printed. The header shows **Offline** and how many sales are waiting.
+- When the connection returns, waiting sales are sent automatically (or with **Sync now**).
+  Each sale's id is its Idempotency-Key, so a sale is never recorded twice.
+- If the server refuses a sale (for example another till sold the last pair), it appears under
+  **Needs attention** on the Sales page for a manager. It is never dropped.
+- Card payments are not taken offline. Use a dedicated device or browser profile for the till:
+  the offline data is stored unencrypted in the browser. See
+  [ADR 0006](docs/adr/0006-offline-pos.md).
+
 ## Security
 
 The target is **OWASP ASVS 5.0 Level 2**, checked against the OWASP Top 10:2025 and the API
@@ -212,13 +228,13 @@ never commit secrets, real customer data or `.env` files.
 
 ## Roadmap
 
-| Phase          | Delivers                                                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Foundations | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                             |
-| 1. Starter     | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT     |
-| 2. Pilot       | Offline POS, card/QR payments, storefront and Orders API, NATS JetStream event bus adapter, one real shoe store live, external penetration test |
-| 3. Growth      | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                    |
-| 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                                  |
+| Phase          | Delivers                                                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                                                                                         |
+| 1. Starter     | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT                                                                 |
+| 2. Pilot       | Offline POS sync service (a first offline till already works, ADR 0006), card/QR payments, storefront and Orders API, NATS JetStream event bus adapter, one real shoe store live, external penetration test |
+| 3. Growth      | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                                                                                |
+| 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                                                                                              |
 
 Progress is tracked in GitHub issues and milestones.
 
