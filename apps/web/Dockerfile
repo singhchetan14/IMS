@@ -21,9 +21,13 @@ COPY apps/web apps/web
 RUN pnpm --filter "@ims/web..." build
 
 FROM caddy:2-alpine AS runtime
+# Run as an unprivileged user (Trivy DS-0002); Caddy listens on 8080/8443 inside.
+RUN addgroup -S -g 10001 caddy && adduser -S -D -H -u 10001 -G caddy caddy \
+  && mkdir -p /data /config && chown -R caddy:caddy /data /config
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/web/dist /srv
 RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-EXPOSE 80 443 443/udp
+USER caddy
+EXPOSE 8080 8443 8443/udp
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8081/healthz >/dev/null || exit 1
