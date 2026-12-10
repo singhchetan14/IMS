@@ -111,14 +111,15 @@ pnpm db:migrate                                      # creates schemas, RLS, ims
 pnpm dev                                             # API on :3000, web on :5173
 ```
 
-| Command                     | What it does                                        |
-| --------------------------- | --------------------------------------------------- |
-| `pnpm test`                 | Unit and integration tests (needs Postgres running) |
-| `pnpm lint` / `pnpm format` | ESLint / Prettier                                   |
-| `pnpm typecheck`            | TypeScript in every package                         |
-| `pnpm build`                | Builds every package in dependency order            |
-| `pnpm db:generate`          | Generates a migration from schema changes           |
-| `pnpm db:seed`              | Adds the demo shoe shop (see below)                 |
+| Command                          | What it does                                        |
+| -------------------------------- | --------------------------------------------------- |
+| `pnpm test`                      | Unit and integration tests (needs Postgres running) |
+| `pnpm lint` / `pnpm format`      | ESLint / Prettier                                   |
+| `pnpm typecheck`                 | TypeScript in every package                         |
+| `pnpm build`                     | Builds every package in dependency order            |
+| `pnpm db:generate`               | Generates a migration from schema changes           |
+| `pnpm db:seed`                   | Adds the demo shoe shop (see below)                 |
+| `pnpm --filter @ims/api openapi` | Regenerates the API contract `docs/openapi.json`    |
 
 Integration tests create a fresh `ims_test` database through `TEST_ADMIN_DATABASE_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and run against the real
@@ -136,6 +137,10 @@ SEED_OWNER_PASSWORD='choose a long passphrase' pnpm db:seed
 ```
 
 In Docker Compose: `docker compose run --rm -e SEED_OWNER_PASSWORD='...' api node dist/db/seed.js`.
+
+The API contract is OpenAPI 3.1, built from the same Zod schemas the server validates
+with. It is served at `GET /v1/openapi.json` and committed as
+[docs/openapi.json](docs/openapi.json); CI fails if a route changes without it.
 
 Try the API:
 

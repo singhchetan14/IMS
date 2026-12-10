@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { createStyleSchema, type CreateStyleInput } from '@ims/shared';
+import { createStyleSchema, type CreateStyleInput, listStylesQuerySchema } from '@ims/shared';
 import { z } from 'zod';
 import {
   type AuthUser,
@@ -11,10 +11,7 @@ import {
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { CatalogService } from './catalog.service';
 
-const listQuery = z.object({
-  q: z.string().trim().max(100).optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-});
+const listQuery = listStylesQuerySchema;
 
 @Controller('v1/catalog')
 export class CatalogController {

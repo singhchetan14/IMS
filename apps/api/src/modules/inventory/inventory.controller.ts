@@ -3,6 +3,8 @@ import {
   createLocationSchema,
   type CreateLocationInput,
   idempotencyKeySchema,
+  listBalancesQuerySchema,
+  listMovementsQuerySchema,
   MOVEMENT_REASONS,
   type Permission,
   recordMovementSchema,
@@ -22,12 +24,8 @@ import { AppError, forbidden } from '../../common/errors';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { InventoryService } from './inventory.service';
 
-const listQuery = z.object({
-  locationId: z.uuid().optional(),
-  variantId: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(100),
-});
-const movementsQuery = listQuery.extend({ beforeSeq: z.coerce.number().int().min(1).optional() });
+const listQuery = listBalancesQuerySchema;
+const movementsQuery = listMovementsQuerySchema;
 
 /** Which permission a stock change needs depends on why the stock moves. */
 const REASON_PERMISSION: Record<keyof typeof MOVEMENT_REASONS, Permission> = {

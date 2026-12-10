@@ -14,6 +14,7 @@ import { IdentityModule } from './modules/identity';
 import { InventoryModule } from './modules/inventory';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { PlatformModule } from './modules/platform';
+import { OpenApiController } from './openapi/openapi.controller';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -64,6 +65,7 @@ export class AppModule implements NestModule {
         OnboardingModule,
         HealthModule,
       ],
+      controllers: [OpenApiController],
       providers: [
         { provide: ENV, useValue: env },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -34,6 +34,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      - name: OpenAPI contract is up to date
+        run: |
+          pnpm --filter @ims/api openapi
+          git diff --exit-code -- docs/openapi.json || {
+            echo "::error::docs/openapi.json is out of date. Run 'pnpm --filter @ims/api openapi' and commit it."
+            exit 1
+          }
 
   test:
     name: Tests (Postgres 18)
