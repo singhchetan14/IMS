@@ -178,6 +178,8 @@ export interface Receipt {
   vatInclusive: boolean;
   payments: { method: PaymentMethod; amountMinor: number; reference: string | null }[];
   status: Sale['status'];
+  /** Printed on the device while offline; the server has not confirmed the sale yet. */
+  provisional?: boolean;
 }
 
 export interface Supplier {
