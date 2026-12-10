@@ -8,12 +8,17 @@ import {
   type RequestMeta,
   RequirePermissions,
 } from '../../common/auth-context';
+import { AppError } from '../../common/errors';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import { InventoryService } from '../inventory';
 import { IdentityService } from './identity.service';
 
 @Controller('v1/users')
 export class UsersController {
-  constructor(private readonly identity: IdentityService) {}
+  constructor(
+    private readonly identity: IdentityService,
+    private readonly inventory: InventoryService,
+  ) {}
 
   @Get()
   @RequirePermissions('users:read')
@@ -30,6 +35,15 @@ export class UsersController {
     @Body(new ZodValidationPipe(createUserSchema)) body: CreateUserInput,
     @Meta() meta: RequestMeta,
   ) {
+    if (body.locationIds?.length) {
+      const known = new Set(await this.inventory.knownLocationIds(user, body.locationIds));
+      const unknown = body.locationIds.findIndex((id) => !known.has(id));
+      if (unknown >= 0) {
+        throw new AppError('VALIDATION_FAILED', 'Unknown outlet', 400, [
+          { path: `locationIds.${unknown}`, message: 'No such outlet' },
+        ]);
+      }
+    }
     return { user: await this.identity.createUser(user, body, meta) };
   }
 }

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ENV, type Env } from '../../config/env';
+import { InventoryModule } from '../inventory';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { IdentityService } from './identity.service';
@@ -12,6 +13,7 @@ import { UsersController } from './users.controller';
 
 @Module({
   imports: [
+    InventoryModule,
     JwtModule.registerAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ secret: env.JWT_SECRET }),

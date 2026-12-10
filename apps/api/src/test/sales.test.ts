@@ -38,7 +38,13 @@ async function staff(app: INestApplication, shop: Shop, role: string): Promise<A
   const email = `${role}-${Date.now()}@example.com`;
   const password = `${role} password long enough`;
   await post(shop, '/v1/users')
-    .send({ name: role, email, password, roles: [role] })
+    .send({
+      name: role,
+      email,
+      password,
+      roles: [role],
+      ...(role === 'cashier' || role === 'store_manager' ? { locationIds: [shop.locationId] } : {}),
+    })
     .expect(201);
   const agent = request.agent(app.getHttpServer());
   await agent.post('/v1/auth/login').send({ tenantSlug: shop.slug, email, password }).expect(200);

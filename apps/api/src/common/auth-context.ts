@@ -7,6 +7,8 @@ export interface AuthUser {
   tenantId: string;
   tenantSlug: string;
   roles: Role[];
+  /** Outlets this user may work in; null = every location. */
+  locationIds: string[] | null;
 }
 
 /** Request metadata recorded with every audit event. */

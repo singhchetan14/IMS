@@ -42,6 +42,8 @@ export const users = identity.table(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Outlets this user may work in; null = every location (see #27). */
+    locationIds: uuid('location_ids').array(),
     active: boolean('active').notNull().default(true),
     failedLogins: integer('failed_logins').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),

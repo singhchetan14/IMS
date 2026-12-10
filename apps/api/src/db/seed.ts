@@ -177,6 +177,7 @@ export async function seedDemo(
     tenantId,
     tenantSlug: DEMO_SLUG,
     roles: owner.roles as Role[],
+    locationIds: null,
   };
   let variants = 0;
   for (const s of DEMO_STYLES) {

@@ -11,6 +11,8 @@ const accessClaims = z.object({
   tid: z.uuid(),
   tsl: z.string(),
   roles: z.array(z.enum(ROLES)),
+  /** Outlet scope; absent = every location. */
+  loc: z.array(z.uuid()).max(100).optional(),
   typ: z.literal('access'),
 });
 
@@ -31,7 +33,13 @@ export class TokenService {
 
   signAccess(user: AuthUser): Promise<string> {
     return this.jwt.signAsync(
-      { tid: user.tenantId, tsl: user.tenantSlug, roles: user.roles, typ: 'access' },
+      {
+        tid: user.tenantId,
+        tsl: user.tenantSlug,
+        roles: user.roles,
+        ...(user.locationIds ? { loc: user.locationIds } : {}),
+        typ: 'access',
+      },
       {
         subject: user.id,
         expiresIn: this.env.ACCESS_TOKEN_TTL_SECONDS,
@@ -56,6 +64,7 @@ export class TokenService {
         tenantId: claims.tid,
         tenantSlug: claims.tsl,
         roles: claims.roles as Role[],
+        locationIds: claims.loc ?? null,
       };
     } catch {
       return null;

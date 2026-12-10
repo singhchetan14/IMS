@@ -176,7 +176,13 @@ describe('catalog editing, archiving and barcodes', () => {
     const shoe = await createShoe(shop, 'PERM1');
     const email = `cashier-${Date.now()}@example.com`;
     await post(shop, '/v1/users')
-      .send({ name: 'C', email, password: 'cashier password long', roles: ['cashier'] })
+      .send({
+        name: 'C',
+        email,
+        password: 'cashier password long',
+        roles: ['cashier'],
+        locationIds: [shop.locationId],
+      })
       .expect(201);
     const { default: request } = await import('supertest');
     const cashier = request.agent(app.getHttpServer());
