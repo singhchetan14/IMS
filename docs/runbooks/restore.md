@@ -62,11 +62,16 @@ commands; then run the migrate step.
 ## 5. Check the shop
 
 1. Open the app and sign in.
-2. **Audit** page: press **Verify chain**. It must say all events check out.
-3. **Stock**: spot-check a few items you know.
-4. Check the ledger: signed in as an owner, admin or auditor, open
+2. If audit anchoring is on (`AUDIT_ANCHOR_KEY`), first record the backup's time, so anchors
+   for events the restore removed are set aside
+   ([rotate-secrets.md, section 3](rotate-secrets.md#3-audit-log-anchors-audit_anchor_key)):
+   `docker compose exec api node dist/modules/audit/anchor-cli.js --restored-from 2026-12-10T18:00:00Z`.
+   Restore the `audit-anchors` volume from your off-site copy too if the server was lost.
+3. **Audit** page: press **Verify chain**. It must say all events check out.
+4. **Stock**: spot-check a few items you know.
+5. Check the ledger: signed in as an owner, admin or auditor, open
    `/v1/inventory/reconcile` in the browser. It must show `"ok":true`.
-5. Enter any sales made on paper since the backup time.
+6. Enter any sales made on paper since the backup time.
 
 If the audit chain or the ledger check fails, stop and keep the server offline: restore an
 older backup into a test server and compare.

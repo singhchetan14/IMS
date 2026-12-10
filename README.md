@@ -112,9 +112,27 @@ The API itself is published only on the server's loopback (`127.0.0.1:3000`).
 
 **HTTPS:** on a local network the default `SITE_ADDRESS=:8080` (host port 80) serves plain HTTP. To serve
 over the internet, point a domain at the server, open ports 80 and 443, and set
-`SITE_ADDRESS=shop.example.com` and `COOKIE_SECURE=true` in `.env`: Caddy gets and renews a
-free certificate automatically. Configuration lives in
-[deploy/caddy/Caddyfile](deploy/caddy/Caddyfile).
+`SITE_ADDRESS=shop.example.com` in `.env`: Caddy gets and renews a free certificate
+automatically, and session cookies become `Secure` (leave `COOKIE_SECURE` empty). Configuration
+lives in [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile).
+
+**Main settings** (all in `.env`; [.env.example](.env.example) explains each one):
+
+| Setting                                   | Default            | What it does                                                                                         |
+| ----------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`                              | required           | Signs sign-in tokens. Rotate it with `JWT_PREVIOUS_SECRETS` without signing anyone out               |
+| `JWT_PREVIOUS_SECRETS`                    | empty              | Old signing secrets still accepted during a rotation                                                 |
+| `MFA_ENCRYPTION_KEY`                      | empty              | Encrypts two-factor secrets; needed before anyone can turn two-factor on                             |
+| `MFA_ENFORCEMENT`                         | `warn`             | Two-factor for owners and admins: `off`, `warn` or `enforce`                                         |
+| `SITE_ADDRESS`                            | `:8080`            | A domain turns on HTTPS (Caddy) and secure cookies                                                   |
+| `COOKIE_SECURE`                           | derived            | Empty = from `SITE_ADDRESS`. `false` with a domain is refused at start-up                            |
+| `AUDIT_ANCHOR_KEY`                        | empty (off)        | Signs hourly audit-log anchors written to the `audit-anchors` volume, so a rewritten log is detected |
+| `EMAIL_VERIFICATION`                      | `off`              | `on`: new shop owners confirm their email before signing in                                          |
+| `MAIL_TRANSPORT`, `SMTP_URL`, `MAIL_FROM` | `console`          | How email is sent: `console` (to the log) or `smtp`                                                  |
+| `APP_BASE_URL`                            | `http://localhost` | Public address of the web app, used in emailed links                                                 |
+
+Rotating secrets, the audit anchor key and the two-factor key:
+[docs/runbooks/rotate-secrets.md](docs/runbooks/rotate-secrets.md).
 
 ## Local development
 

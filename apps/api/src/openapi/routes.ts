@@ -21,6 +21,8 @@ import {
   listMovementsQuerySchema,
   listStylesQuerySchema,
   loginSchema,
+  resendVerificationSchema,
+  verifyEmailSchema,
   type Permission,
   recordMovementSchema,
   registerTenantSchema,
@@ -75,7 +77,8 @@ export interface RouteDoc {
   /** Reachable without signing in. */
   public?: boolean;
   permissions?: Permission[];
-  idempotent?: boolean;
+  /** true: Idempotency-Key header required; 'optional': accepted and recommended. */
+  idempotent?: boolean | 'optional';
   query?: z.ZodObject;
   body?: z.ZodType;
   status: number;
@@ -130,11 +133,18 @@ export const ROUTES: RouteDoc[] = [
     tag: 'Onboarding',
     summary: 'Sign up a shop',
     description:
-      'Creates the shop (tenant), its owner and a first store in one transaction, then signs the owner in with session cookies.',
+      'Creates the shop (tenant), its owner and a first store in one transaction, then signs the owner in with session cookies. With EMAIL_VERIFICATION=on, nobody is signed in: the owner is emailed a link (POST /v1/auth/email/verify) and the answer is { verificationRequired: true }.',
     public: true,
     body: registerTenantSchema,
     status: 201,
-    response: userEnvelope.extend({ location: locationSchema }),
+    response: z.union([
+      userEnvelope.extend({ location: locationSchema }),
+      z.object({
+        verificationRequired: z.literal(true),
+        email: z.string(),
+        tenantSlug: z.string(),
+      }),
+    ]),
     errors: [400, 409, 429],
   },
   {
@@ -148,7 +158,33 @@ export const ROUTES: RouteDoc[] = [
     body: loginSchema,
     status: 200,
     response: z.union([userEnvelope, z.object({ mfaRequired: z.literal(true) })]),
-    errors: [400, 401, 429],
+    errors: [400, 401, 403, 429],
+  },
+  {
+    method: 'post',
+    path: '/v1/auth/email/verify',
+    tag: 'Auth',
+    summary: 'Confirm an email address',
+    description:
+      'Opens the link emailed at sign-up when EMAIL_VERIFICATION=on. A link works once, for 24 hours; otherwise 400 INVALID_TOKEN.',
+    public: true,
+    body: verifyEmailSchema,
+    status: 200,
+    response: z.object({ verified: z.literal(true), tenantSlug: z.string() }),
+    errors: [400, 429],
+  },
+  {
+    method: 'post',
+    path: '/v1/auth/email/resend',
+    tag: 'Auth',
+    summary: 'Send a new email-verification link',
+    description:
+      'Always 202, whether or not the account exists or is already verified. At most one link a minute per user.',
+    public: true,
+    body: resendVerificationSchema,
+    status: 202,
+    response: z.object({ accepted: z.literal(true) }),
+    errors: [400, 429],
   },
   {
     method: 'post',
@@ -495,10 +531,21 @@ export const ROUTES: RouteDoc[] = [
     summary: 'Verify the audit hash chain',
     permissions: ['audit:read'],
     status: 200,
+    description:
+      'Recomputes the hash chain, and when anchoring is configured (AUDIT_ANCHOR_DIR, AUDIT_ANCHOR_KEY) checks it against the signed anchors kept outside the database, which catches a chain rewritten by someone with direct database access.',
     response: z.object({
       valid: z.boolean(),
       checked: z.number().int(),
       brokenAtSeq: z.number().int().optional(),
+      anchors: z.object({
+        status: z.enum(['off', 'none', 'ok', 'mismatch', 'invalid']),
+        checked: z.number().int(),
+        latestSeq: z.number().int().optional(),
+        latestAt: z.string().optional(),
+        mismatchAtSeq: z.number().int().optional(),
+        invalid: z.number().int().optional(),
+        superseded: z.number().int().optional(),
+      }),
     }),
   },
   {
@@ -826,7 +873,10 @@ export const ROUTES: RouteDoc[] = [
     path: '/v1/counts/:id/lines',
     tag: 'Counts',
     summary: 'Record a scan or typed quantity',
+    description:
+      'mode add adds to the count so far; set replaces it. Send an Idempotency-Key per scan: a retried scan with the same key and body is not counted again and answers with Idempotent-Replayed: true.',
     permissions: ['counts:count'],
+    idempotent: 'optional',
     body: countLineInputSchema,
     status: 200,
     errors: [400, 401, 403, 404, 409, 422],
