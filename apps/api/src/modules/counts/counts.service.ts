@@ -21,7 +21,7 @@ import { AuditService, canonicalJson } from '../audit';
 import { CatalogService, type VariantSummary } from '../catalog';
 import { InventoryService } from '../inventory';
 import { OutboxService } from '../platform';
-import { stockCountLines, stockCounts } from './counts.schema';
+import { countScans, stockCountLines, stockCounts } from './counts.schema';
 
 export type StockCount = typeof stockCounts.$inferSelect;
 type CountLine = typeof stockCountLines.$inferSelect;
@@ -155,11 +155,16 @@ export class CountsService {
   }
 
   /** Records one scan or typed quantity while the count is open. */
+  /**
+   * Records one scan. With an Idempotency-Key, a retried scan (same key, same body) changes
+   * nothing and answers with the line as it is now, so an "add" scan is never counted twice.
+   */
   async recordLine(
     auth: AuthUser,
     countId: string,
     input: CountLineInput,
-  ): Promise<{ line: CountLineView }> {
+    idempotencyKey?: string,
+  ): Promise<{ line: CountLineView; replayed: boolean }> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [count] = await tx
         .select()
@@ -177,6 +182,45 @@ export class CountsService {
         ? ((await this.catalog.variantSummaries(tx, [input.variantId]))[0] ?? null)
         : await this.catalog.variantByCodeInTx(tx, input.code ?? '');
       if (!variant) throw notFound('Item');
+
+      if (idempotencyKey) {
+        const requestHash = createHash('sha256').update(canonicalJson(input)).digest('hex');
+        // The unique key makes a concurrent retry wait here until the first one commits.
+        const [claimed] = await tx
+          .insert(countScans)
+          .values({
+            tenantId: auth.tenantId,
+            countId,
+            idempotencyKey,
+            requestHash,
+            variantId: variant.id,
+          })
+          .onConflictDoNothing()
+          .returning({ id: countScans.id });
+        if (!claimed) {
+          const [previous] = await tx
+            .select()
+            .from(countScans)
+            .where(
+              and(eq(countScans.countId, countId), eq(countScans.idempotencyKey, idempotencyKey)),
+            );
+          if (!previous || previous.requestHash !== requestHash) {
+            throw new AppError(
+              'IDEMPOTENCY_KEY_REUSED',
+              'This Idempotency-Key was already used for a different scan',
+              422,
+            );
+          }
+          const [current] = await tx
+            .select()
+            .from(stockCountLines)
+            .where(
+              and(eq(stockCountLines.countId, countId), eq(stockCountLines.variantId, variant.id)),
+            );
+          if (!current) throw new Error('Replayed scan has no count line');
+          return { line: toLineView(current, variant, showsExpected(auth, count)), replayed: true };
+        }
+      }
 
       const [existing] = await tx
         .select()
@@ -218,7 +262,7 @@ export class CountsService {
           .returning();
       }
       if (!line) throw new Error('Count line write returned no row');
-      return { line: toLineView(line, variant, showsExpected(auth, count)) };
+      return { line: toLineView(line, variant, showsExpected(auth, count)), replayed: false };
     });
   }
 

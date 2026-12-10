@@ -33,7 +33,7 @@ describe('audit log', () => {
 
   it('verifies an untouched hash chain', async () => {
     const res = await shop.agent.get('/v1/audit/verify').expect(200);
-    expect(res.body).toEqual({ valid: true, checked: 4 });
+    expect(res.body).toEqual({ valid: true, checked: 4, anchors: { status: 'off', checked: 0 } });
   });
 
   it("detects a row edited behind the application's back", async () => {

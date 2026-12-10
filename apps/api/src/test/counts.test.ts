@@ -217,4 +217,44 @@ describe('stock counts', () => {
     const res = await shop.agent.get('/v1/inventory/reconcile').expect(200);
     expect(res.body).toEqual({ ok: true, mismatches: [] });
   });
+
+  it('counts a retried "add" scan with the same Idempotency-Key only once (SEC-16)', async () => {
+    const count = await startCount(shop, { blind: false });
+    const key = idemKey();
+    const first = await scan(shop, count.id, { code: 'RUN100-BLA-10', quantity: 1 })
+      .set('Idempotency-Key', key)
+      .expect(200);
+    expect(first.body.line.countedQuantity).toBe(1);
+    expect(first.headers['idempotent-replayed']).toBeUndefined();
+
+    const retry = await scan(shop, count.id, { code: 'RUN100-BLA-10', quantity: 1 })
+      .set('Idempotency-Key', key)
+      .expect(200);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(retry.body.line.countedQuantity).toBe(1);
+
+    // Two retries racing each other still count once.
+    const raceKey = idemKey();
+    const raced = await Promise.all(
+      [1, 2, 3].map(() =>
+        scan(shop, count.id, { code: 'RUN100-BLA-10', quantity: 1 }).set(
+          'Idempotency-Key',
+          raceKey,
+        ),
+      ),
+    );
+    expect(raced.map((r) => r.status)).toEqual([200, 200, 200]);
+    const view = (await shop.agent.get(`/v1/counts/${count.id}`).expect(200)).body
+      .count as CountView;
+    expect(view.lines.find((l) => l.variantId === ids[2])?.countedQuantity).toBe(2);
+
+    // The same key with a different scan is refused, not silently replayed.
+    await scan(shop, count.id, { code: 'RUN100-BLA-10', quantity: 5 })
+      .set('Idempotency-Key', key)
+      .expect(422);
+    // Without a key, scans still add up as before.
+    const plain = await scan(shop, count.id, { code: 'RUN100-BLA-10', quantity: 1 }).expect(200);
+    expect(plain.body.line.countedQuantity).toBe(3);
+    await post(shop, `/v1/counts/${count.id}/cancel`).expect(200);
+  });
 });

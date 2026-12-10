@@ -37,13 +37,6 @@ const PERMISSION_EXEMPT = new Set([
   'POST /v1/inventory/movements',
 ]);
 
-/**
- * Known single-column foreign keys between tenant tables, accepted until the next migration
- * (finding SEC-12 in docs/security/asvs-review-2026-12.md). The referencing id is set by the
- * server inside the same tenant transaction, never taken from the client.
- */
-const FK_EXEMPT = new Set(['stock_count_lines_movement_fk']);
-
 describe('security invariants (database)', () => {
   it('forces row-level security with a tenant_isolation policy on every application table', async () => {
     const { rows } = await withAdmin((c) =>
@@ -149,9 +142,7 @@ describe('security invariants (database)', () => {
     );
     expect(rows.length).toBeGreaterThan(10);
     expect(
-      rows
-        .filter((r) => !r.covered && !FK_EXEMPT.has(r.name))
-        .map((r) => `${r.name}: ${r.from}(${r.cols}) → ${r.to}`),
+      rows.filter((r) => !r.covered).map((r) => `${r.name}: ${r.from}(${r.cols}) → ${r.to}`),
     ).toEqual([]);
   });
 });

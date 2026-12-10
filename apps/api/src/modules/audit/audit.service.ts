@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { RequestMeta } from '../../common/auth-context';
 import { DatabaseService, type Tx } from '../../db/database.service';
+import { AuditAnchorService } from './audit-anchor.service';
 import { auditEvents } from './audit.schema';
 
 export const GENESIS_HASH = '0'.repeat(64);
@@ -17,10 +18,27 @@ export interface AuditEntry {
   meta?: RequestMeta;
 }
 
+export interface AnchorCheck {
+  /**
+   * off: anchoring is not configured. none: no anchor written yet for this shop.
+   * ok: every anchor matches the chain. mismatch: the chain no longer contains an anchored
+   * hash (rewritten or cut short). invalid: an anchor's signature is wrong (file tampered).
+   */
+  status: 'off' | 'none' | 'ok' | 'mismatch' | 'invalid';
+  checked: number;
+  latestSeq?: number;
+  latestAt?: string;
+  mismatchAtSeq?: number;
+  invalid?: number;
+  /** Anchors set aside after a restore from backup (see docs/runbooks/restore.md). */
+  superseded?: number;
+}
+
 export interface AuditVerification {
   valid: boolean;
   checked: number;
   brokenAtSeq?: number;
+  anchors: AnchorCheck;
 }
 
 /**
@@ -29,7 +47,10 @@ export interface AuditVerification {
  */
 @Injectable()
 export class AuditService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly anchors: AuditAnchorService,
+  ) {}
 
   async record(tx: Tx, tenantId: string, entry: AuditEntry): Promise<void> {
     // One writer per tenant chain at a time; the lock is released at commit.
@@ -73,9 +94,13 @@ export class AuditService {
     );
   }
 
-  /** Recomputes the whole chain for a tenant. Any edited, removed or re-ordered row fails. */
+  /**
+   * Recomputes the whole chain for a tenant. Any edited, removed or re-ordered row fails.
+   * When anchoring is on, the chain must also still contain every anchored seq and hash, which
+   * catches a chain rewritten consistently by someone with direct database access.
+   */
   async verify(tenantId: string): Promise<AuditVerification> {
-    return this.db.withTenant(
+    const chain = await this.db.withTenant(
       tenantId,
       async (tx) => {
         const rows = await tx
@@ -83,20 +108,53 @@ export class AuditService {
           .from(auditEvents)
           .where(eq(auditEvents.tenantId, tenantId))
           .orderBy(asc(auditEvents.seq));
+        const hashes: string[] = [];
         let prevHash = GENESIS_HASH;
         let expectedSeq = 1;
         for (const r of rows) {
           const recomputed = hashEvent(prevHash, r);
           if (r.seq !== expectedSeq || r.prevHash !== prevHash || r.hash !== recomputed) {
-            return { valid: false, checked: expectedSeq - 1, brokenAtSeq: r.seq };
+            return { valid: false, checked: expectedSeq - 1, brokenAtSeq: r.seq, hashes };
           }
+          hashes.push(r.hash);
           prevHash = r.hash;
           expectedSeq++;
         }
-        return { valid: true, checked: rows.length };
+        return { valid: true, checked: rows.length, hashes };
       },
       { isolationLevel: 'repeatable read' },
     );
+    const anchors = await this.checkAnchors(tenantId, chain.hashes);
+    const anchorsHold = anchors.status !== 'mismatch' && anchors.status !== 'invalid';
+    return {
+      valid: chain.valid && anchorsHold,
+      checked: chain.checked,
+      ...(chain.brokenAtSeq !== undefined ? { brokenAtSeq: chain.brokenAtSeq } : {}),
+      anchors,
+    };
+  }
+
+  /** `hashes[i]` is the hash of seq i + 1, as far as the chain verified. */
+  private async checkAnchors(tenantId: string, hashes: string[]): Promise<AnchorCheck> {
+    if (!this.anchors.enabled) return { status: 'off', checked: 0 };
+    const { anchors, invalid, superseded } = await this.anchors.anchorsFor(tenantId);
+    const extra = superseded > 0 ? { superseded } : {};
+    if (invalid > 0) return { status: 'invalid', checked: anchors.length, invalid, ...extra };
+    if (anchors.length === 0) return { status: 'none', checked: 0, ...extra };
+    let latest = anchors[0]!;
+    for (const a of anchors) {
+      if (a.seq > latest.seq) latest = a;
+      if (hashes[a.seq - 1] !== a.hash) {
+        return { status: 'mismatch', checked: anchors.length, mismatchAtSeq: a.seq, ...extra };
+      }
+    }
+    return {
+      status: 'ok',
+      checked: anchors.length,
+      latestSeq: latest.seq,
+      latestAt: latest.at,
+      ...extra,
+    };
   }
 }
 

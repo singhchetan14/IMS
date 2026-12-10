@@ -4,6 +4,26 @@ import { Empty, ErrorNote, Loading } from '../components/ui';
 import { dateTimeBoth } from '../lib/dates';
 import { useI18n } from '../lib/i18n';
 
+/** Plain-language result of a verification, for the shop owner. */
+export function verificationMessage(v: AuditVerification): string {
+  if (v.brokenAtSeq !== undefined) {
+    return `The log was altered at event #${v.brokenAtSeq}. Contact support.`;
+  }
+  const a = v.anchors;
+  if (a?.status === 'mismatch') {
+    return `The log no longer matches its saved checkpoint at event #${a.mismatchAtSeq}: it was rewritten or cut short. If you did not just restore a backup, contact support.`;
+  }
+  if (a?.status === 'invalid') {
+    return 'The saved checkpoints were edited, so the log cannot be confirmed. Contact support.';
+  }
+  const base = `All ${v.checked} events check out. Nothing has been changed.`;
+  if (a?.status === 'ok') {
+    return `${base} Confirmed against ${a.checked} saved checkpoint${a.checked === 1 ? '' : 's'}.`;
+  }
+  if (a?.status === 'none') return `${base} The first checkpoint is saved within the hour.`;
+  return base;
+}
+
 export function Audit() {
   const { lang } = useI18n();
   const events = useQuery({
@@ -30,9 +50,7 @@ export function Audit() {
       </header>
       {verify.data && (
         <p className={verify.data.valid ? 'notice ok' : 'notice bad'} role="status">
-          {verify.data.valid
-            ? `All ${verify.data.checked} events check out. Nothing has been changed.`
-            : `The log was altered at event #${verify.data.brokenAtSeq}. Contact support.`}
+          {verificationMessage(verify.data)}
         </p>
       )}
       <ErrorNote error={events.error ?? verify.error} />

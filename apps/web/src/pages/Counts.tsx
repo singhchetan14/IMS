@@ -172,12 +172,17 @@ function CountDetail({ id }: { id: string }) {
   };
 
   const scan = useMutation({
-    mutationFn: (body: {
+    // One key per scan, made before the first attempt: a retried request is not counted twice.
+    mutationFn: ({
+      key,
+      ...body
+    }: {
       code?: string;
       variantId?: string;
       quantity: number;
       mode: 'add' | 'set';
-    }) => api.post(`/v1/counts/${id}/lines`, body),
+      key: string;
+    }) => api.post(`/v1/counts/${id}/lines`, body, { idempotencyKey: key }),
     onSuccess: () => {
       setCode('');
       setQuantity('1');
@@ -207,7 +212,7 @@ function CountDetail({ id }: { id: string }) {
     e.preventDefault();
     const q = Number(quantity);
     if (code.trim() && Number.isInteger(q) && q >= 0)
-      scan.mutate({ code: code.trim(), quantity: q, mode: 'add' });
+      scan.mutate({ code: code.trim(), quantity: q, mode: 'add', key: newIdempotencyKey() });
   }
 
   return (
@@ -294,7 +299,12 @@ function CountDetail({ id }: { id: string }) {
                         if (v === '' || Number(v) === l.countedQuantity) return;
                         const q = Number(v);
                         if (Number.isInteger(q) && q >= 0)
-                          scan.mutate({ variantId: l.variantId, quantity: q, mode: 'set' });
+                          scan.mutate({
+                            variantId: l.variantId,
+                            quantity: q,
+                            mode: 'set',
+                            key: newIdempotencyKey(),
+                          });
                       }}
                     />
                   ) : (
