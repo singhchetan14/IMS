@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   index,
   integer,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -74,4 +76,47 @@ export const refreshTokens = identity.table(
     createdAt: createdAt(),
   },
   (t) => [index('refresh_tokens_family_idx').on(t.tenantId, t.familyId)],
+);
+
+/**
+ * Per-user security state, kept apart from `users` so sign-in details do not travel with
+ * profile reads. One row per user, created on first use.
+ *
+ * - sessionVersion: embedded in access tokens; bumping it ends every session of the user
+ *   within the guard's cache window (role change, deactivation, "sign out everywhere").
+ * - totp*: the TOTP secret, encrypted with AES-256-GCM (MFA_ENCRYPTION_KEY). A pending secret
+ *   is stored during enrolment until the first code confirms it.
+ */
+export const userSecurity = identity.table(
+  'user_security',
+  {
+    tenantId: tenantId().references(() => tenants.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    sessionVersion: integer('session_version').notNull().default(0),
+    totpSecretEnc: text('totp_secret_enc'),
+    totpPendingEnc: text('totp_pending_enc'),
+    totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true, mode: 'date' }),
+    /** Last accepted TOTP time step: a code is never accepted twice. */
+    totpLastStep: bigint('totp_last_step', { mode: 'number' }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
+);
+
+/** One-time recovery codes for two-factor sign-in. Only salted hashes are stored. */
+export const mfaRecoveryCodes = identity.table(
+  'mfa_recovery_codes',
+  {
+    id: id(),
+    tenantId: tenantId().references(() => tenants.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    codeHash: text('code_hash').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true, mode: 'date' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('mfa_recovery_codes_user_idx').on(t.tenantId, t.userId)],
 );

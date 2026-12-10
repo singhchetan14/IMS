@@ -1,6 +1,11 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { createUserSchema, type CreateUserInput } from '@ims/shared';
+import {
+  createUserSchema,
+  type CreateUserInput,
+  updateUserSchema,
+  type UpdateUserInput,
+} from '@ims/shared';
 import {
   type AuthUser,
   CurrentUser,
@@ -31,5 +36,51 @@ export class UsersController {
     @Meta() meta: RequestMeta,
   ) {
     return { user: await this.identity.createUser(user, body, meta) };
+  }
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Patch(':id')
+  @RequirePermissions('users:manage')
+  async update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateUserSchema)) body: UpdateUserInput,
+    @Meta() meta: RequestMeta,
+  ) {
+    return { user: await this.identity.updateUser(user, id, body, meta) };
+  }
+
+  @Post(':id/deactivate')
+  @HttpCode(200)
+  @RequirePermissions('users:manage')
+  async deactivate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Meta() meta: RequestMeta,
+  ) {
+    return { user: await this.identity.setActive(user, id, false, meta) };
+  }
+
+  @Post(':id/reactivate')
+  @HttpCode(200)
+  @RequirePermissions('users:manage')
+  async reactivate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Meta() meta: RequestMeta,
+  ) {
+    return { user: await this.identity.setActive(user, id, true, meta) };
+  }
+
+  /** Signs a staff member out everywhere (lost phone, shared till left signed in). */
+  @Post(':id/sessions/revoke')
+  @HttpCode(204)
+  @RequirePermissions('users:manage')
+  async revokeSessions(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    await this.identity.revokeSessions(user, id, meta);
   }
 }

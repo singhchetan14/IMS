@@ -1,8 +1,16 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { loginSchema, type LoginInput, type SessionUser } from '@ims/shared';
+import {
+  changePasswordSchema,
+  type ChangePasswordInput,
+  loginSchema,
+  type LoginInput,
+  type MfaStatus,
+  type SessionUser,
+} from '@ims/shared';
 import type { CookieOptions, Response } from 'express';
 import {
+  AllowDuringMfaEnrolment,
   type AuthedRequest,
   type AuthUser,
   CurrentUser,
@@ -15,11 +23,17 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { ENV, type Env } from '../../config/env';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from './auth.guard';
 import { IdentityService, type Session } from './identity.service';
+import { MFA_CHALLENGE_TTL_SECONDS } from './token.service';
+
+/** Short-lived cookie holding the signed "password was right" challenge for the code step. */
+export const MFA_COOKIE = 'ims_mfa';
+const MFA_COOKIE_PATH = '/v1/auth/mfa';
 
 /** Sign-in endpoints get a much tighter rate limit than the rest of the API. */
-const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+export const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 
 @Controller('v1/auth')
+@AllowDuringMfaEnrolment()
 export class AuthController {
   constructor(
     private readonly identity: IdentityService,
@@ -34,10 +48,18 @@ export class AuthController {
     @Body(new ZodValidationPipe(loginSchema)) body: LoginInput,
     @Meta() meta: RequestMeta,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<{ user: SessionUser }> {
-    const session = await this.identity.login(body.tenantSlug, body.email, body.password, meta);
-    setSessionCookies(res, session, this.env);
-    return { user: session.user };
+  ): Promise<{ user: SessionUser } | { mfaRequired: true }> {
+    const result = await this.identity.login(body.tenantSlug, body.email, body.password, meta);
+    if (result.kind === 'mfa') {
+      res.cookie(MFA_COOKIE, result.challenge, {
+        ...cookieBase(this.env),
+        path: MFA_COOKIE_PATH,
+        maxAge: MFA_CHALLENGE_TTL_SECONDS * 1000,
+      });
+      return { mfaRequired: true };
+    }
+    setSessionCookies(res, result.session, this.env);
+    return { user: result.session.user };
   }
 
   @Public()
@@ -74,12 +96,27 @@ export class AuthController {
   }
 
   @Get('me')
-  async me(@CurrentUser() user: AuthUser): Promise<{ user: SessionUser }> {
-    return { user: await this.identity.me(user) };
+  async me(@CurrentUser() user: AuthUser): Promise<{ user: SessionUser; mfa: MfaStatus }> {
+    return this.identity.me(user);
+  }
+
+  /** Changes your own password; other devices are signed out, this one gets a new session. */
+  @Throttle(AUTH_LIMIT)
+  @Post('password')
+  @HttpCode(200)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(changePasswordSchema)) body: ChangePasswordInput,
+    @Meta() meta: RequestMeta,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: SessionUser }> {
+    const session = await this.identity.changePassword(user, body, meta);
+    setSessionCookies(res, session, this.env);
+    return { user: session.user };
   }
 }
 
-function cookieBase(env: Env): CookieOptions {
+export function cookieBase(env: Env): CookieOptions {
   return { httpOnly: true, secure: env.COOKIE_SECURE, sameSite: 'strict' };
 }
 
@@ -100,4 +137,8 @@ export function setSessionCookies(res: Response, session: Session, env: Env): vo
 export function clearSessionCookies(res: Response, env: Env): void {
   res.clearCookie(ACCESS_COOKIE, { ...cookieBase(env), path: '/' });
   res.clearCookie(REFRESH_COOKIE, { ...cookieBase(env), path: '/v1/auth' });
+}
+
+export function clearMfaCookie(res: Response, env: Env): void {
+  res.clearCookie(MFA_COOKIE, { ...cookieBase(env), path: MFA_COOKIE_PATH });
 }

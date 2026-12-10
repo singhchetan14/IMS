@@ -1,21 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type ChangePasswordInput,
   type CreateUserInput,
+  type MfaStatus,
   type Permission,
   type Role,
   ROLE_PERMISSIONS,
   ROLES,
   type SessionUser,
+  type UpdateUserInput,
 } from '@ims/shared';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
-import { AppError, conflict, forbidden, unauthenticated } from '../../common/errors';
+import { AppError, conflict, forbidden, notFound, unauthenticated } from '../../common/errors';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService } from '../audit';
-import { refreshTokens, tenants, users } from './identity.schema';
+import { refreshTokens, tenants, userSecurity, users } from './identity.schema';
 import { PasswordPolicyService } from './password-policy.service';
 import { PasswordService } from './password.service';
+import { SessionStateService } from './session-state.service';
 import { TokenService } from './token.service';
 
 const MAX_FAILED_LOGINS = 10;
@@ -27,6 +31,12 @@ export interface Session {
   refreshToken: string;
   refreshExpiresAt: Date;
 }
+
+/** The password step either signs the user in or asks for the second factor. */
+export type LoginResult =
+  { kind: 'session'; session: Session } | { kind: 'mfa'; challenge: string };
+
+export type UserRow = typeof users.$inferSelect;
 
 export interface NewTenant {
   tenantId: string;
@@ -45,6 +55,7 @@ export class IdentityService {
     private readonly passwordPolicy: PasswordPolicyService,
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
+    private readonly sessions: SessionStateService,
   ) {}
 
   /** Creates a tenant and its owner inside the caller's tenant-scoped transaction. */
@@ -84,7 +95,7 @@ export class IdentityService {
     email: string,
     password: string,
     meta: RequestMeta,
-  ): Promise<Session> {
+  ): Promise<LoginResult> {
     const tenantId = await this.db.tenantIdBySlug(tenantSlug);
     if (!tenantId) {
       await this.passwords.verify(null, password);
@@ -96,67 +107,108 @@ export class IdentityService {
       const ok = await this.passwords.verify(user?.active ? user.passwordHash : null, password);
       if (!user) return { ok: false as const };
 
-      if (user.lockedUntil && user.lockedUntil > new Date()) {
-        await this.audit.record(tx, tenantId, {
-          actorId: user.id,
-          action: 'auth.login_locked',
-          entityType: 'user',
-          entityId: user.id,
-          meta,
-        });
-        return { ok: false as const };
-      }
+      if (await this.isLocked(tx, user, meta)) return { ok: false as const };
       if (!ok) {
-        const failed = user.failedLogins + 1;
-        const lock = failed >= MAX_FAILED_LOGINS;
-        await tx
-          .update(users)
-          .set({
-            failedLogins: lock ? 0 : failed,
-            lockedUntil: lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : user.lockedUntil,
-          })
-          .where(eq(users.id, user.id));
-        await this.audit.record(tx, tenantId, {
-          actorId: user.id,
-          action: lock ? 'auth.account_locked' : 'auth.login_failed',
-          entityType: 'user',
-          entityId: user.id,
-          meta,
-        });
+        await this.registerFailure(tx, user, meta, 'auth.login_failed');
         return { ok: false as const };
       }
 
-      await tx
-        .update(users)
-        .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
-        .where(eq(users.id, user.id));
-      await this.audit.record(tx, tenantId, {
-        actorId: user.id,
-        action: 'auth.login',
-        entityType: 'user',
-        entityId: user.id,
-        meta,
-      });
-      const sessionUser = toSessionUser(user, tenantSlug);
-      const refresh = await this.storeRefresh(tx, sessionUser, uuidv7(), meta);
-      return { ok: true as const, sessionUser, refresh };
+      const state = await this.sessions.loadInTx(tx, user.id);
+      if (state.mfaEnabled) {
+        // Password is right; the attempt only counts once the second factor is checked.
+        await this.audit.record(tx, tenantId, {
+          actorId: user.id,
+          action: 'auth.mfa_challenge',
+          entityType: 'user',
+          entityId: user.id,
+          meta,
+        });
+        return { ok: true as const, mfa: true as const, userId: user.id };
+      }
+      const session = await this.completeLoginInTx(tx, user, tenantSlug, meta, { mfa: false });
+      return { ok: true as const, mfa: false as const, session };
     });
 
     if (!outcome.ok) throw unauthenticated('Email or password is incorrect');
-    return {
-      user: outcome.sessionUser,
-      accessToken: await this.tokens.signAccess(toAuthUser(outcome.sessionUser)),
-      refreshToken: outcome.refresh.token,
-      refreshExpiresAt: outcome.refresh.expiresAt,
-    };
+    if (outcome.mfa) {
+      return {
+        kind: 'mfa',
+        challenge: await this.tokens.signMfaChallenge({
+          userId: outcome.userId,
+          tenantId,
+          tenantSlug,
+        }),
+      };
+    }
+    return { kind: 'session', session: outcome.session };
+  }
+
+  /**
+   * Public within identity (two-factor step): the user passed every check. Resets the failure
+   * counter, records the sign-in and starts a session.
+   */
+  async completeLoginInTx(
+    tx: Tx,
+    user: UserRow,
+    tenantSlug: string,
+    meta: RequestMeta,
+    opts: { mfa: boolean },
+  ): Promise<Session> {
+    await tx
+      .update(users)
+      .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
+      .where(eq(users.id, user.id));
+    await this.audit.record(tx, user.tenantId, {
+      actorId: user.id,
+      action: 'auth.login',
+      entityType: 'user',
+      entityId: user.id,
+      after: opts.mfa ? { mfa: true } : undefined,
+      meta,
+    });
+    return this.startSession(tx, toSessionUser(user, tenantSlug), meta);
+  }
+
+  /** True (and audited) when the account is locked after too many wrong attempts. */
+  async isLocked(tx: Tx, user: UserRow, meta: RequestMeta): Promise<boolean> {
+    if (!user.lockedUntil || user.lockedUntil <= new Date()) return false;
+    await this.audit.record(tx, user.tenantId, {
+      actorId: user.id,
+      action: 'auth.login_locked',
+      entityType: 'user',
+      entityId: user.id,
+      meta,
+    });
+    return true;
+  }
+
+  /** Counts a wrong password or code; locks the account after MAX_FAILED_LOGINS. */
+  async registerFailure(tx: Tx, user: UserRow, meta: RequestMeta, action: string): Promise<void> {
+    const failed = user.failedLogins + 1;
+    const lock = failed >= MAX_FAILED_LOGINS;
+    await tx
+      .update(users)
+      .set({
+        failedLogins: lock ? 0 : failed,
+        lockedUntil: lock ? new Date(Date.now() + LOCK_MINUTES * 60_000) : user.lockedUntil,
+      })
+      .where(eq(users.id, user.id));
+    await this.audit.record(tx, user.tenantId, {
+      actorId: user.id,
+      action: lock ? 'auth.account_locked' : action,
+      entityType: 'user',
+      entityId: user.id,
+      meta,
+    });
   }
 
   /** Starts a session for a user that was just created (sign-up). */
   async startSession(tx: Tx, user: SessionUser, meta: RequestMeta): Promise<Session> {
     const refresh = await this.storeRefresh(tx, user, uuidv7(), meta);
+    const { sessionVersion } = await this.sessions.loadInTx(tx, user.id);
     return {
       user,
-      accessToken: await this.tokens.signAccess(toAuthUser(user)),
+      accessToken: await this.tokens.signAccess({ ...toAuthUser(user), sessionVersion }),
       refreshToken: refresh.token,
       refreshExpiresAt: refresh.expiresAt,
     };
@@ -207,14 +259,18 @@ export class IdentityService {
         .where(eq(refreshTokens.id, row.id));
       const sessionUser = toSessionUser(user, tenant.slug);
       const refresh = await this.storeRefresh(tx, sessionUser, row.familyId, meta);
-      return { sessionUser, refresh };
+      const { sessionVersion } = await this.sessions.loadInTx(tx, user.id);
+      return { sessionUser, refresh, sessionVersion };
     });
 
     // Commit the revocation before reporting failure.
     if ('error' in result) throw unauthenticated('Session expired');
     return {
       user: result.sessionUser,
-      accessToken: await this.tokens.signAccess(toAuthUser(result.sessionUser)),
+      accessToken: await this.tokens.signAccess({
+        ...toAuthUser(result.sessionUser),
+        sessionVersion: result.sessionVersion,
+      }),
       refreshToken: result.refresh.token,
       refreshExpiresAt: result.refresh.expiresAt,
     };
@@ -243,11 +299,24 @@ export class IdentityService {
     });
   }
 
-  async me(auth: AuthUser): Promise<SessionUser> {
+  async me(auth: AuthUser): Promise<{ user: SessionUser; mfa: MfaStatus }> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [user] = await tx.select().from(users).where(eq(users.id, auth.id));
       if (!user?.active) throw unauthenticated();
-      return toSessionUser(user, auth.tenantSlug);
+      const sessionUser = toSessionUser(user, auth.tenantSlug);
+      const state = await this.sessions.loadInTx(tx, user.id);
+      const enrolmentRequired = this.sessions.enrolmentRequired(
+        sessionUser.roles,
+        state.mfaEnabled,
+      );
+      return {
+        user: sessionUser,
+        mfa: {
+          enabled: state.mfaEnabled,
+          enrolmentRequired,
+          enforced: enrolmentRequired && this.sessions.enforced,
+        },
+      };
     });
   }
 
@@ -261,11 +330,210 @@ export class IdentityService {
     return t;
   }
 
-  async listUsers(auth: AuthUser): Promise<SessionUser[]> {
+  async listUsers(auth: AuthUser): Promise<StaffMember[]> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const rows = await tx.select().from(users).orderBy(asc(users.createdAt));
-      return rows.map((u) => toSessionUser(u, auth.tenantSlug));
+      const rows = await tx
+        .select({ user: users, mfaEnabledAt: userSecurity.totpEnabledAt })
+        .from(users)
+        .leftJoin(userSecurity, eq(userSecurity.userId, users.id))
+        .orderBy(asc(users.createdAt));
+      return rows.map((r) => toStaffMember(r.user, auth.tenantSlug, r.mfaEnabledAt));
     });
+  }
+
+  /**
+   * Edits a staff member's name or roles. Rules: you cannot change your own roles, only an
+   * owner can grant or remove the owner role, and a shop always keeps one active owner.
+   * A role change ends the user's current sessions so the new roles apply at once.
+   */
+  async updateUser(
+    auth: AuthUser,
+    userId: string,
+    input: UpdateUserInput,
+    meta: RequestMeta,
+  ): Promise<StaffMember> {
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      await this.lockActiveOwners(tx);
+      const target = await this.lockUser(tx, userId);
+      const before = { name: target.name, roles: target.roles };
+      let roles = target.roles as Role[];
+      if (input.roles) {
+        const next = [...new Set(input.roles)].sort() as Role[];
+        const changed = next.join() !== [...roles].sort().join();
+        if (changed) {
+          if (target.id === auth.id) throw forbidden('You cannot change your own roles');
+          const touchesOwner = roles.includes('owner') !== next.includes('owner');
+          if (touchesOwner && !auth.roles.includes('owner')) {
+            throw forbidden('Only an owner can grant or remove the owner role');
+          }
+          if (roles.includes('owner') && !next.includes('owner')) {
+            await this.assertAnotherActiveOwner(tx, target.id);
+          }
+          roles = next;
+        }
+      }
+      const name = input.name ?? target.name;
+      const rolesChanged = roles.join() !== (target.roles as Role[]).join();
+      const [updated] = await tx
+        .update(users)
+        .set({ name, roles, updatedAt: new Date() })
+        .where(eq(users.id, target.id))
+        .returning();
+      if (!updated) throw notFound('User');
+      if (rolesChanged) await this.sessions.bumpVersionInTx(tx, auth.tenantId, target.id);
+      await this.audit.record(tx, auth.tenantId, {
+        actorId: auth.id,
+        action: 'user.updated',
+        entityType: 'user',
+        entityId: target.id,
+        before,
+        after: { name: updated.name, roles: updated.roles },
+        meta,
+      });
+      return this.staffMemberInTx(tx, updated, auth.tenantSlug);
+    });
+  }
+
+  /** Deactivates a staff member: they cannot sign in and every session ends. */
+  async setActive(
+    auth: AuthUser,
+    userId: string,
+    active: boolean,
+    meta: RequestMeta,
+  ): Promise<StaffMember> {
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      await this.lockActiveOwners(tx);
+      const target = await this.lockUser(tx, userId);
+      const isOwner = (target.roles as Role[]).includes('owner');
+      if (isOwner && !auth.roles.includes('owner')) {
+        throw forbidden('Only an owner can deactivate or reactivate an owner');
+      }
+      if (!active) {
+        if (target.id === auth.id) throw forbidden('You cannot deactivate yourself');
+        if (isOwner) await this.assertAnotherActiveOwner(tx, target.id);
+      }
+      if (target.active === active) return this.staffMemberInTx(tx, target, auth.tenantSlug);
+      const [updated] = await tx
+        .update(users)
+        .set({ active, failedLogins: 0, lockedUntil: null, updatedAt: new Date() })
+        .where(eq(users.id, target.id))
+        .returning();
+      if (!updated) throw notFound('User');
+      if (!active) await this.endAllSessionsInTx(tx, auth.tenantId, target.id);
+      await this.audit.record(tx, auth.tenantId, {
+        actorId: auth.id,
+        action: active ? 'user.reactivated' : 'user.deactivated',
+        entityType: 'user',
+        entityId: target.id,
+        before: { active: target.active },
+        after: { active },
+        meta,
+      });
+      return this.staffMemberInTx(tx, updated, auth.tenantSlug);
+    });
+  }
+
+  /** "Sign out everywhere" for a staff member (or yourself). */
+  async revokeSessions(auth: AuthUser, userId: string, meta: RequestMeta): Promise<void> {
+    await this.db.withTenant(auth.tenantId, async (tx) => {
+      const target = await this.lockUser(tx, userId);
+      if (
+        target.id !== auth.id &&
+        (target.roles as Role[]).includes('owner') &&
+        !auth.roles.includes('owner')
+      ) {
+        throw forbidden("Only an owner can end another owner's sessions");
+      }
+      await this.endAllSessionsInTx(tx, auth.tenantId, target.id);
+      await this.audit.record(tx, auth.tenantId, {
+        actorId: auth.id,
+        action: 'user.sessions_revoked',
+        entityType: 'user',
+        entityId: target.id,
+        meta,
+      });
+    });
+  }
+
+  /**
+   * Changes your own password. Every session ends (other devices included) and a fresh one
+   * is returned for this device.
+   */
+  async changePassword(
+    auth: AuthUser,
+    input: ChangePasswordInput,
+    meta: RequestMeta,
+  ): Promise<Session> {
+    const user = await this.db.withTenant(auth.tenantId, async (tx) => this.lockUser(tx, auth.id));
+    if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
+      throw new AppError('VALIDATION_FAILED', 'Your current password is not correct', 400, [
+        { path: 'currentPassword', message: 'Not correct' },
+      ]);
+    }
+    await this.passwordPolicy.assertAcceptable(input.newPassword, {
+      email: user.email,
+      tenantSlug: auth.tenantSlug,
+    });
+    const passwordHash = await this.passwords.hash(input.newPassword);
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      const current = await this.lockUser(tx, auth.id);
+      await tx
+        .update(users)
+        .set({ passwordHash, updatedAt: new Date() })
+        .where(eq(users.id, current.id));
+      await this.endAllSessionsInTx(tx, auth.tenantId, current.id);
+      await this.audit.record(tx, auth.tenantId, {
+        actorId: auth.id,
+        action: 'auth.password_changed',
+        entityType: 'user',
+        entityId: current.id,
+        meta,
+      });
+      return this.startSession(tx, toSessionUser(current, auth.tenantSlug), meta);
+    });
+  }
+
+  /** Revokes every refresh-token family and invalidates every access token of a user. */
+  async endAllSessionsInTx(tx: Tx, tenantId: string, userId: string): Promise<void> {
+    await tx
+      .update(refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+    await this.sessions.bumpVersionInTx(tx, tenantId, userId);
+  }
+
+  /** Loads a user of the current tenant for update, or 404. */
+  async lockUser(tx: Tx, userId: string): Promise<UserRow> {
+    const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('update');
+    if (!user) throw notFound('User');
+    return user;
+  }
+
+  /**
+   * Locks every active owner, always in the same order, before any change that could remove
+   * one: two owners removing each other at once queue up instead of deadlocking, and the
+   * second sees the first change.
+   */
+  private async lockActiveOwners(tx: Tx): Promise<string[]> {
+    const owners = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.active, true), sql`'owner' = any(${users.roles})`))
+      .orderBy(asc(users.id))
+      .for('update');
+    return owners.map((o) => o.id);
+  }
+
+  private async assertAnotherActiveOwner(tx: Tx, exceptUserId: string): Promise<void> {
+    const owners = await this.lockActiveOwners(tx);
+    if (!owners.some((id) => id !== exceptUserId)) {
+      throw conflict('A shop needs at least one active owner');
+    }
+  }
+
+  private async staffMemberInTx(tx: Tx, user: UserRow, tenantSlug: string): Promise<StaffMember> {
+    const state = await this.sessions.loadInTx(tx, user.id);
+    return toStaffMember(user, tenantSlug, state.mfaEnabled ? new Date() : null);
   }
 
   async createUser(
@@ -354,6 +622,21 @@ function toSessionUser(
     name: u.name,
     email: u.email,
     roles: u.roles as Role[],
+  };
+}
+
+export interface StaffMember extends SessionUser {
+  active: boolean;
+  mfaEnabled: boolean;
+  lastLoginAt: string | null;
+}
+
+function toStaffMember(u: UserRow, tenantSlug: string, mfaEnabledAt: Date | null): StaffMember {
+  return {
+    ...toSessionUser(u, tenantSlug),
+    active: u.active,
+    mfaEnabled: mfaEnabledAt !== null,
+    lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
   };
 }
 

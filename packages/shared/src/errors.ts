@@ -11,6 +11,7 @@ export const ERROR_CODES = [
   'PRECONDITION_FAILED',
   'PRECONDITION_REQUIRED',
   'RATE_LIMITED',
+  'MFA_ENROLMENT_REQUIRED',
   'INTERNAL',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
