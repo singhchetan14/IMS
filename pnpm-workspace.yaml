@@ -6,3 +6,9 @@ onlyBuiltDependencies:
   - '@swc/core'
   - '@node-rs/argon2'
   - esbuild
+# Security overrides for dev-only transitive dependencies flagged by `pnpm audit`
+# (see docs/security/asvs-review-2026-12.md). Remove once upstream packages update.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  'tsup>esbuild': ^0.28.1
+  'minimatch@>=11.0.6 <11.0.10': ^11.0.10
