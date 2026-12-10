@@ -1,4 +1,6 @@
 import {
+  importCommitSchema,
+  importPreviewSchema,
   brokenSizeRunsQuerySchema,
   sellThroughQuerySchema,
   stockAgingQuerySchema,
@@ -856,5 +858,31 @@ export const ROUTES: RouteDoc[] = [
     query: brokenSizeRunsQuerySchema,
     status: 200,
     errors: [400],
+  },
+  {
+    method: 'post',
+    path: '/v1/catalog/import/preview',
+    tag: 'Catalog',
+    summary: 'Preview a spreadsheet (CSV) import',
+    description:
+      'Parses up to 2 MB / 5,000 rows of CSV, suggests a column mapping (English and Nepali headers), and reports problems per line. Saves nothing.',
+    permissions: ['catalog:write'],
+    body: importPreviewSchema,
+    status: 200,
+    errors: [400, 401, 403, 413],
+  },
+  {
+    method: 'post',
+    path: '/v1/catalog/import/commit',
+    tag: 'Catalog',
+    summary: 'Import products from a spreadsheet (CSV)',
+    description:
+      'Creates or updates styles and sizes (never deletes) and records opening stock as receipts, in one transaction. Opening stock needs inventory:receive and a locationId.',
+    permissions: ['catalog:write'],
+    idempotent: true,
+    alsoReturns: { 200: 'Replayed an earlier identical request' },
+    body: importCommitSchema,
+    status: 201,
+    errors: [400, 401, 403, 404, 409, 413, 422],
   },
 ];
