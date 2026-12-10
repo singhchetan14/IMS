@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
   { to: '/transfers', label: 'nav.transfers', icon: '⇄', permission: 'transfers:manage' },
   { to: '/reports', label: 'nav.reports', icon: '▥', permission: 'reports:read' },
   { to: '/labels', label: 'nav.labels', icon: '▮', permission: 'catalog:read' },
+  { to: '/users', label: 'nav.users', icon: '☻', permission: 'users:read' },
   { to: '/locations', label: 'nav.locations', icon: '⌖', permission: 'locations:read' },
   { to: '/audit', label: 'nav.audit', icon: '✓', permission: 'audit:read' },
 ];

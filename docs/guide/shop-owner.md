@@ -65,7 +65,7 @@ reorder points under **Reorder**).
 
 ## 7. Staff
 
-Add staff under **Users** with a role: admin, buyer, warehouse, store manager, cashier,
+Add staff under **Staff** with a role: admin, buyer, warehouse, store manager, cashier,
 accountant or auditor. Cashiers can sell but cannot change prices or give discounts; store
 managers can. Everything anyone does is written to the **Audit** log, and **Verify chain**
 proves no one has edited it.

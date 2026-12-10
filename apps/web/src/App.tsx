@@ -10,6 +10,7 @@ import { Home } from './pages/Home';
 import { Labels } from './pages/Labels';
 import { Reports } from './pages/Reports';
 import { Locations } from './pages/Locations';
+import { Users } from './pages/Users';
 import { Pos } from './pages/Pos';
 import { Import } from './pages/Import';
 import { Products } from './pages/Products';
@@ -166,6 +167,14 @@ export function App() {
           element={
             <RequirePermission permission="catalog:read">
               <Labels />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <RequirePermission permission="users:read">
+              <Users />
             </RequirePermission>
           }
         />
