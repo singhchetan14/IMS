@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateUserInput, Role, SessionUser } from '@ims/shared';
+import {
+  type CreateUserInput,
+  type Permission,
+  type Role,
+  ROLE_PERMISSIONS,
+  ROLES,
+  type SessionUser,
+} from '@ims/shared';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
@@ -7,6 +14,7 @@ import { AppError, conflict, forbidden, unauthenticated } from '../../common/err
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService } from '../audit';
 import { refreshTokens, tenants, users } from './identity.schema';
+import { PasswordPolicyService } from './password-policy.service';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
 
@@ -34,12 +42,17 @@ export class IdentityService {
   constructor(
     private readonly db: DatabaseService,
     private readonly passwords: PasswordService,
+    private readonly passwordPolicy: PasswordPolicyService,
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
   ) {}
 
   /** Creates a tenant and its owner inside the caller's tenant-scoped transaction. */
   async createTenantWithOwner(tx: Tx, input: NewTenant, meta: RequestMeta): Promise<SessionUser> {
+    await this.passwordPolicy.assertAcceptable(input.password, {
+      email: input.email,
+      tenantSlug: input.tenantSlug,
+    });
     const passwordHash = await this.passwords.hash(input.password);
     await tx
       .insert(tenants)
@@ -261,6 +274,10 @@ export class IdentityService {
     if (input.roles.includes('owner') && !auth.roles.includes('owner')) {
       throw forbidden('Only an owner can add another owner');
     }
+    await this.passwordPolicy.assertAcceptable(input.password, {
+      email: input.email,
+      tenantSlug: auth.tenantSlug,
+    });
     const passwordHash = await this.passwords.hash(input.password);
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const [existing] = await tx
@@ -289,6 +306,19 @@ export class IdentityService {
       });
       return toSessionUser(created, auth.tenantSlug);
     });
+  }
+
+  /**
+   * Public API for other modules: how many active users of this tenant hold a permission.
+   * Used for segregation-of-duties rules that only apply when a shop has several staff.
+   */
+  async countActiveUsersWithPermission(tx: Tx, permission: Permission): Promise<number> {
+    const roles = ROLES.filter((r) => ROLE_PERMISSIONS[r].includes(permission));
+    const [row] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(users)
+      .where(and(eq(users.active, true), sql`${users.roles} && ${sql.param(roles)}::text[]`));
+    return row?.n ?? 0;
   }
 
   private async storeRefresh(tx: Tx, user: SessionUser, familyId: string, meta: RequestMeta) {

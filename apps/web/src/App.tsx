@@ -11,6 +11,7 @@ import { Locations } from './pages/Locations';
 import { Pos } from './pages/Pos';
 import { Products } from './pages/Products';
 import { Sales } from './pages/Sales';
+import { Purchasing } from './pages/Purchasing';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { Stock } from './pages/Stock';
@@ -103,6 +104,14 @@ export function App() {
           element={
             <RequirePermission permission="customers:read">
               <Customers />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="purchasing"
+          element={
+            <RequirePermission permission="purchasing:read">
+              <Purchasing />
             </RequirePermission>
           }
         />

@@ -5,4 +5,5 @@ export * from '../modules/catalog/catalog.schema';
 export * from '../modules/identity/identity.schema';
 export * from '../modules/inventory/inventory.schema';
 export * from '../modules/platform/platform.schema';
+export * from '../modules/purchasing/purchasing.schema';
 export * from '../modules/sales/sales.schema';

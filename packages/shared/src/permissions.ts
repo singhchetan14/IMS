@@ -34,6 +34,8 @@ export const PERMISSIONS = [
   'sales:discount',
   'customers:read',
   'customers:manage',
+  'purchasing:read',
+  'purchasing:manage',
   'audit:read',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -43,8 +45,14 @@ const READ_ALL: Permission[] = ['locations:read', 'catalog:read', 'inventory:rea
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
   admin: PERMISSIONS.filter((p) => p !== 'tenant:manage'),
-  buyer: [...READ_ALL, 'catalog:write', 'inventory:receive'],
-  warehouse: [...READ_ALL, 'inventory:receive', 'inventory:adjust'],
+  buyer: [
+    ...READ_ALL,
+    'catalog:write',
+    'inventory:receive',
+    'purchasing:read',
+    'purchasing:manage',
+  ],
+  warehouse: [...READ_ALL, 'inventory:receive', 'inventory:adjust', 'purchasing:read'],
   store_manager: [
     ...READ_ALL,
     'users:read',
@@ -66,8 +74,15 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'customers:read',
     'customers:manage',
   ],
-  accountant: [...READ_ALL, 'sales:read', 'customers:read', 'audit:read'],
-  auditor: [...READ_ALL, 'users:read', 'sales:read', 'customers:read', 'audit:read'],
+  accountant: [...READ_ALL, 'purchasing:read', 'sales:read', 'customers:read', 'audit:read'],
+  auditor: [
+    ...READ_ALL,
+    'users:read',
+    'purchasing:read',
+    'sales:read',
+    'customers:read',
+    'audit:read',
+  ],
 };
 
 export function hasPermission(roles: readonly Role[], permission: Permission): boolean {

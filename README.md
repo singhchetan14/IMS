@@ -72,8 +72,10 @@ git clone https://github.com/singhchetan14/IMS.git && cd IMS
 cp .env.example .env
 # Fill in every secret in .env, for example with: openssl rand -base64 48
 docker compose up -d --build
-curl http://localhost:3000/health/ready   # {"status":"ok","database":"up"}
+curl http://localhost/health/ready   # {"status":"ok","database":"up"}
 ```
+
+Then open `http://<server-address>/` in a browser on the shop's network and sign up.
 
 What starts:
 
@@ -83,9 +85,18 @@ What starts:
 | `migrate` | One-shot: applies migrations and sets the `ims_app` role's password   |
 | `api`     | The inventory core, read-only container, non-root, no capabilities    |
 | `backup`  | `pg_dump` every 6 hours into `./backups`, kept 14 days (configurable) |
+| `web`     | Caddy: serves the web app and proxies `/v1` and `/health` to the API  |
 
-Put a reverse proxy with HTTPS (Caddy, nginx) in front of the API for anything beyond a
-local network, then set `COOKIE_SECURE=true` and `TRUST_PROXY_HOPS=1`.
+The browser talks to one address only: Caddy serves the app and forwards API calls, so
+session cookies stay `SameSite=Strict` and no CORS is needed. Caddy adds the security
+headers (Content-Security-Policy, `frame-ancestors 'none'`, `nosniff`, referrer policy).
+The API itself is published only on the server's loopback (`127.0.0.1:3000`).
+
+**HTTPS:** on a local network the default `SITE_ADDRESS=:80` serves plain HTTP. To serve
+over the internet, point a domain at the server, open ports 80 and 443, and set
+`SITE_ADDRESS=shop.example.com` and `COOKIE_SECURE=true` in `.env`: Caddy gets and renews a
+free certificate automatically. Configuration lives in
+[deploy/caddy/Caddyfile](deploy/caddy/Caddyfile).
 
 ## Local development
 
@@ -100,17 +111,36 @@ pnpm db:migrate                                      # creates schemas, RLS, ims
 pnpm dev                                             # API on :3000, web on :5173
 ```
 
-| Command                     | What it does                                        |
-| --------------------------- | --------------------------------------------------- |
-| `pnpm test`                 | Unit and integration tests (needs Postgres running) |
-| `pnpm lint` / `pnpm format` | ESLint / Prettier                                   |
-| `pnpm typecheck`            | TypeScript in every package                         |
-| `pnpm build`                | Builds every package in dependency order            |
-| `pnpm db:generate`          | Generates a migration from schema changes           |
+| Command                          | What it does                                        |
+| -------------------------------- | --------------------------------------------------- |
+| `pnpm test`                      | Unit and integration tests (needs Postgres running) |
+| `pnpm lint` / `pnpm format`      | ESLint / Prettier                                   |
+| `pnpm typecheck`                 | TypeScript in every package                         |
+| `pnpm build`                     | Builds every package in dependency order            |
+| `pnpm db:generate`               | Generates a migration from schema changes           |
+| `pnpm db:seed`                   | Adds the demo shoe shop (see below)                 |
+| `pnpm --filter @ims/api openapi` | Regenerates the API contract `docs/openapi.json`    |
 
 Integration tests create a fresh `ims_test` database through `TEST_ADMIN_DATABASE_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and run against the real
 database as the `ims_app` role.
+
+### Demo shop
+
+`pnpm db:seed` creates a demo Kathmandu shoe shop (shop ID `demo-shoes`, owner
+`demo@example.com`) with a store, a warehouse, ten made-up styles in EU sizes 38–44 and
+opening stock. It uses the real services, so the audit log and stock ledger stay valid, and
+it does nothing if the shop already exists. Choose the owner's password yourself:
+
+```bash
+SEED_OWNER_PASSWORD='choose a long passphrase' pnpm db:seed
+```
+
+In Docker Compose: `docker compose run --rm -e SEED_OWNER_PASSWORD='...' api node dist/db/seed.js`.
+
+The API contract is OpenAPI 3.1, built from the same Zod schemas the server validates
+with. It is served at `GET /v1/openapi.json` and committed as
+[docs/openapi.json](docs/openapi.json); CI fails if a route changes without it.
 
 Try the API:
 

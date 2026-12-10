@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
+    "openapi": "tsx src/openapi/generate.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "db:seed": "nest build && node --env-file-if-exists=.env dist/db/seed.js"
   },
   "dependencies": {
     "@ims/shared": "workspace:*",

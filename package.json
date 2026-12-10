@@ -16,7 +16,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "db:migrate": "pnpm --filter @ims/api db:migrate",
-    "db:generate": "pnpm --filter @ims/api db:generate"
+    "db:generate": "pnpm --filter @ims/api db:generate",
+    "db:seed": "pnpm --filter @ims/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

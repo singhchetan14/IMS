@@ -1,5 +1,5 @@
 {
-  "id": "e6f9aea4-0128-42c8-b149-a37c22c01501",
+  "id": "ea139f3e-9151-4d89-98c9-c5494028d68c",
   "prevId": "58802515-b01c-4f37-bfa0-f00d9273e9a8",
   "version": "7",
   "dialect": "postgresql",
@@ -1222,212 +1222,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.customers": {
-      "name": "customers",
-      "schema": "sales",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "foot_notes": {
-          "name": "foot_notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "marketing_consent": {
-          "name": "marketing_consent",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "customers_tenant_name_idx": {
-          "name": "customers_tenant_name_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "customers_tenant_phone_idx": {
-          "name": "customers_tenant_phone_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "phone",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "sales.exchange_lines": {
-      "name": "exchange_lines",
-      "schema": "sales",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "return_id": {
-          "name": "return_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_no": {
-          "name": "line_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "variant_id": {
-          "name": "variant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sku": {
-          "name": "sku",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_price_minor": {
-          "name": "unit_price_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "discount_minor": {
-          "name": "discount_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_total_minor": {
-          "name": "line_total_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vat_minor": {
-          "name": "vat_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "exchange_lines_quantity_positive": {
-          "name": "exchange_lines_quantity_positive",
-          "value": "\"sales\".\"exchange_lines\".\"quantity\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "sales.order_lines": {
-      "name": "order_lines",
-      "schema": "sales",
+    "purchasing.purchase_order_lines": {
+      "name": "purchase_order_lines",
+      "schema": "purchasing",
       "columns": {
         "id": {
           "name": "id",
@@ -1459,38 +1256,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "sku": {
-          "name": "sku",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
+        "quantity_ordered": {
+          "name": "quantity_ordered",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "unit_price_minor": {
-          "name": "unit_price_minor",
-          "type": "bigint",
+        "quantity_received": {
+          "name": "quantity_received",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": 0
         },
-        "discount_minor": {
-          "name": "discount_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_total_minor": {
-          "name": "line_total_minor",
+        "unit_cost_minor": {
+          "name": "unit_cost_minor",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
@@ -1503,8 +1283,8 @@
         }
       },
       "indexes": {
-        "order_lines_order_line_key": {
-          "name": "order_lines_order_line_key",
+        "purchase_order_lines_order_line_key": {
+          "name": "purchase_order_lines_order_line_key",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1529,6 +1309,33 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "purchase_order_lines_order_variant_key": {
+          "name": "purchase_order_lines_order_variant_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "variant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1536,20 +1343,20 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "order_lines_quantity_positive": {
-          "name": "order_lines_quantity_positive",
-          "value": "\"sales\".\"order_lines\".\"quantity\" > 0"
+        "purchase_order_lines_quantity_positive": {
+          "name": "purchase_order_lines_quantity_positive",
+          "value": "\"purchasing\".\"purchase_order_lines\".\"quantity_ordered\" > 0"
         },
-        "order_lines_amounts_valid": {
-          "name": "order_lines_amounts_valid",
-          "value": "\"sales\".\"order_lines\".\"line_total_minor\" >= 0 AND \"sales\".\"order_lines\".\"discount_minor\" >= 0"
+        "purchase_order_lines_received_valid": {
+          "name": "purchase_order_lines_received_valid",
+          "value": "\"purchasing\".\"purchase_order_lines\".\"quantity_received\" >= 0 AND \"purchasing\".\"purchase_order_lines\".\"quantity_received\" <= \"purchasing\".\"purchase_order_lines\".\"quantity_ordered\""
         }
       },
       "isRLSEnabled": false
     },
-    "sales.orders": {
-      "name": "orders",
-      "schema": "sales",
+    "purchasing.purchase_orders": {
+      "name": "purchase_orders",
+      "schema": "purchasing",
       "columns": {
         "id": {
           "name": "id",
@@ -1575,12 +1382,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "channel": {
-          "name": "channel",
-          "type": "text",
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'pos'"
+          "notNull": true
         },
         "location_id": {
           "name": "location_id",
@@ -1588,19 +1394,25 @@
           "primaryKey": false,
           "notNull": true
         },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
+        "status": {
+          "name": "status",
+          "type": "purchase_order_status",
+          "typeSchema": "purchasing",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "expected_date": {
+          "name": "expected_date",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
-        "status": {
-          "name": "status",
-          "type": "order_status",
-          "typeSchema": "sales",
+        "notes": {
+          "name": "notes",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'completed'"
+          "notNull": false
         },
         "currency": {
           "name": "currency",
@@ -1615,8 +1427,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "discount_minor": {
-          "name": "discount_minor",
+        "vat_minor": {
+          "name": "vat_minor",
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
@@ -1627,47 +1439,29 @@
           "primaryKey": false,
           "notNull": true
         },
-        "vat_minor": {
-          "name": "vat_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "paid_minor": {
-          "name": "paid_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "change_minor": {
-          "name": "change_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "idempotency_key": {
-          "name": "idempotency_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_hash": {
-          "name": "request_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "ordered_at": {
+          "name": "ordered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -1675,11 +1469,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "orders_tenant_seq_key": {
-          "name": "orders_tenant_seq_key",
+        "purchase_orders_tenant_seq_key": {
+          "name": "purchase_orders_tenant_seq_key",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1699,8 +1500,8 @@
           "method": "btree",
           "with": {}
         },
-        "orders_tenant_number_key": {
-          "name": "orders_tenant_number_key",
+        "purchase_orders_tenant_number_key": {
+          "name": "purchase_orders_tenant_number_key",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1720,8 +1521,8 @@
           "method": "btree",
           "with": {}
         },
-        "orders_tenant_idempotency_key": {
-          "name": "orders_tenant_idempotency_key",
+        "purchase_orders_supplier_idx": {
+          "name": "purchase_orders_supplier_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1730,19 +1531,19 @@
               "nulls": "last"
             },
             {
-              "expression": "idempotency_key",
+              "expression": "supplier_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "orders_customer_idx": {
-          "name": "orders_customer_idx",
+        "purchase_orders_status_idx": {
+          "name": "purchase_orders_status_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1751,7 +1552,7 @@
               "nulls": "last"
             },
             {
-              "expression": "customer_id",
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1770,9 +1571,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.payments": {
-      "name": "payments",
-      "schema": "sales",
+    "purchasing.receipt_lines": {
+      "name": "receipt_lines",
+      "schema": "purchasing",
       "columns": {
         "id": {
           "name": "id",
@@ -1786,98 +1587,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "order_id": {
-          "name": "order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "return_id": {
-          "name": "return_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "method": {
-          "name": "method",
-          "type": "payment_method",
-          "typeSchema": "sales",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_minor": {
-          "name": "amount_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reference": {
-          "name": "reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "payments_order_idx": {
-          "name": "payments_order_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "payments_amount_nonzero": {
-          "name": "payments_amount_nonzero",
-          "value": "\"sales\".\"payments\".\"amount_minor\" <> 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "sales.return_lines": {
-      "name": "return_lines",
-      "schema": "sales",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "return_id": {
-          "name": "return_id",
+        "receipt_id": {
+          "name": "receipt_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -1894,28 +1605,16 @@
           "primaryKey": false,
           "notNull": true
         },
-        "restock": {
-          "name": "restock",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_minor": {
-          "name": "amount_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vat_minor": {
-          "name": "vat_minor",
-          "type": "bigint",
+        "movement_id": {
+          "name": "movement_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {
-        "return_lines_order_line_idx": {
-          "name": "return_lines_order_line_idx",
+        "receipt_lines_receipt_idx": {
+          "name": "receipt_lines_receipt_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1924,7 +1623,7 @@
               "nulls": "last"
             },
             {
-              "expression": "order_line_id",
+              "expression": "receipt_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1941,16 +1640,16 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "return_lines_quantity_positive": {
-          "name": "return_lines_quantity_positive",
-          "value": "\"sales\".\"return_lines\".\"quantity\" > 0"
+        "receipt_lines_quantity_positive": {
+          "name": "receipt_lines_quantity_positive",
+          "value": "\"purchasing\".\"receipt_lines\".\"quantity\" > 0"
         }
       },
       "isRLSEnabled": false
     },
-    "sales.returns": {
-      "name": "returns",
-      "schema": "sales",
+    "purchasing.receipts": {
+      "name": "receipts",
+      "schema": "purchasing",
       "columns": {
         "id": {
           "name": "id",
@@ -1970,54 +1669,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "returned_minor": {
-          "name": "returned_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "returned_vat_minor": {
-          "name": "returned_vat_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "exchange_minor": {
-          "name": "exchange_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "exchange_vat_minor": {
-          "name": "exchange_vat_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "refund_minor": {
-          "name": "refund_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "idempotency_key": {
           "name": "idempotency_key",
           "type": "text",
@@ -2030,8 +1681,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "created_by": {
-          "name": "created_by",
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_by": {
+          "name": "received_by",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -2045,50 +1702,8 @@
         }
       },
       "indexes": {
-        "returns_tenant_seq_key": {
-          "name": "returns_tenant_seq_key",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "returns_tenant_number_key": {
-          "name": "returns_tenant_number_key",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "returns_tenant_idempotency_key": {
-          "name": "returns_tenant_idempotency_key",
+        "receipts_tenant_idempotency_key": {
+          "name": "receipts_tenant_idempotency_key",
           "columns": [
             {
               "expression": "tenant_id",
@@ -2108,8 +1723,8 @@
           "method": "btree",
           "with": {}
         },
-        "returns_order_idx": {
-          "name": "returns_order_idx",
+        "receipts_order_idx": {
+          "name": "receipts_order_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -2125,6 +1740,129 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "purchasing.suppliers": {
+      "name": "suppliers",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pan_number": {
+          "name": "pan_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lead_time_days": {
+          "name": "lead_time_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "suppliers_tenant_code_key": {
+          "name": "suppliers_tenant_code_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2167,25 +1905,15 @@
         "in_transit"
       ]
     },
-    "sales.order_status": {
-      "name": "order_status",
-      "schema": "sales",
+    "purchasing.purchase_order_status": {
+      "name": "purchase_order_status",
+      "schema": "purchasing",
       "values": [
-        "completed",
-        "partially_returned",
-        "returned"
-      ]
-    },
-    "sales.payment_method": {
-      "name": "payment_method",
-      "schema": "sales",
-      "values": [
-        "cash",
-        "card",
-        "esewa",
-        "khalti",
-        "fonepay",
-        "other"
+        "draft",
+        "ordered",
+        "partially_received",
+        "received",
+        "cancelled"
       ]
     }
   },
@@ -2195,7 +1923,7 @@
     "identity": "identity",
     "inventory": "inventory",
     "platform": "platform",
-    "sales": "sales"
+    "purchasing": "purchasing"
   },
   "sequences": {},
   "roles": {},

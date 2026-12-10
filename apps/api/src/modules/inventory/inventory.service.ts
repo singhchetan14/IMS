@@ -78,6 +78,15 @@ export class InventoryService {
     return loc;
   }
 
+  /** Public API for other modules: does this location exist in the caller's tenant? */
+  async assertLocation(tx: Tx, locationId: string): Promise<void> {
+    const [loc] = await tx
+      .select({ id: locations.id })
+      .from(locations)
+      .where(eq(locations.id, locationId));
+    if (!loc) throw notFound('Location');
+  }
+
   async listLocations(auth: AuthUser): Promise<Location[]> {
     return this.db.withTenant(auth.tenantId, (tx) =>
       tx.select().from(locations).orderBy(asc(locations.code)),

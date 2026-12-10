@@ -19,15 +19,29 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1796929591909,
-      "tag": "0002_sales",
+      "when": 1796929536609,
+      "tag": "0002_purchasing",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1796929609738,
-      "tag": "0003_sales_security",
+      "when": 1796929537422,
+      "tag": "0003_purchasing_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796930178381,
+      "tag": "0004_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796930178927,
+      "tag": "0005_sales_security",
       "breakpoints": true
     }
   ]
