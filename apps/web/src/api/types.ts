@@ -225,3 +225,64 @@ export interface PurchaseOrder extends PurchaseOrderSummary {
   lines: PurchaseOrderLine[];
   receipts: { id: string; createdAt: string; lines: { orderLineId: string; quantity: number }[] }[];
 }
+
+export type CountStatus = 'draft' | 'counting' | 'review' | 'posted' | 'cancelled';
+
+export interface CountSummary {
+  id: string;
+  number: string;
+  locationId: string;
+  scope: 'all' | 'category' | 'variants';
+  category: string | null;
+  blind: boolean;
+  status: CountStatus;
+  note: string | null;
+  createdAt: string;
+  postedAt: string | null;
+}
+
+export interface CountLine {
+  id: string;
+  variantId: string;
+  variant: VariantSummary | null;
+  inScope: boolean;
+  countedQuantity: number | null;
+  countedAt: string | null;
+  expectedQuantity: number | null;
+  variance: number | null;
+  postedVariance: number | null;
+}
+
+export interface StockCount extends CountSummary {
+  showsExpected: boolean;
+  summary: { lines: number; counted: number; uncounted: number; netVariance: number | null };
+  lines: CountLine[];
+}
+
+export type TransferStatus = 'requested' | 'approved' | 'in_transit' | 'received' | 'cancelled';
+
+export interface TransferSummary {
+  id: string;
+  number: string;
+  fromLocationId: string;
+  toLocationId: string;
+  status: TransferStatus;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface TransferLine {
+  id: string;
+  variantId: string;
+  variant: VariantSummary | null;
+  quantityRequested: number;
+  quantityShipped: number;
+  quantityReceived: number;
+  quantityShort: number;
+}
+
+export interface Transfer extends TransferSummary {
+  fromLocationName: string | null;
+  toLocationName: string | null;
+  lines: TransferLine[];
+}

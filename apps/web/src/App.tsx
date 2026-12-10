@@ -12,6 +12,8 @@ import { Pos } from './pages/Pos';
 import { Products } from './pages/Products';
 import { Sales } from './pages/Sales';
 import { Purchasing } from './pages/Purchasing';
+import { Counts } from './pages/Counts';
+import { Transfers } from './pages/Transfers';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { Stock } from './pages/Stock';
@@ -112,6 +114,22 @@ export function App() {
           element={
             <RequirePermission permission="purchasing:read">
               <Purchasing />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="counts"
+          element={
+            <RequirePermission permission="counts:count">
+              <Counts />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="transfers"
+          element={
+            <RequirePermission permission="inventory:read">
+              <Transfers />
             </RequirePermission>
           }
         />
