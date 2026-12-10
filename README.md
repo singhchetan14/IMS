@@ -7,11 +7,27 @@ variants are the hardest case. One code base serves a single shop and a multi-ou
 The goal is a system that is **very simple to use day to day** and **never loses or
 miscounts stock**.
 
-> **Status: phase 0 (foundation).** The inventory core runs end to end: shop sign-up,
-> staff sign-in with roles, a product catalog with size grids, stock in and out through an
-> append-only ledger, tenant isolation in the database, and a tamper-evident audit log.
-> Purchasing, sales/POS, transfers, counts, reports and the mobile app come next (see
-> [Roadmap](#roadmap)).
+> **Status (December 2026): phase 0 done, phase 1 mostly built, under review.**
+> What works today, end to end and tested:
+>
+> - Shop sign-up in one step, staff sign-in with 8 roles, deny-by-default permissions
+> - Products with colour × size × width grids, edits with conflict protection, archive,
+>   in-store EAN-13 barcodes and printable labels, CSV import (English or Nepali headers)
+> - Stock through an append-only ledger that cannot oversell; receive, sell, adjust
+> - Purchasing: suppliers, purchase orders by size run, partial receiving, 13% VAT
+> - Till (POS): sales with VAT-inclusive prices, cash/eSewa/Khalti/Fonepay/card, receipts
+>   with Bikram Sambat dates, returns and one-step size exchanges, customers
+> - Offline till: keeps selling without internet and syncs safely later
+> - Stock counts (blind, with variance review), transfers between locations
+> - Reorder points, low-stock alerts, one-click draft orders, owner dashboard
+> - Reports: sell-through by size/colour/style, stock aging, broken size runs (CSV export)
+> - English and Nepali interface switch
+> - Tenant isolation in the database, tamper-evident audit log, security regression tests
+> - Self-hosting with Docker Compose, backups every 6 hours, nightly restore drill
+>
+> Not built yet: per-outlet access limits and MFA (#27, #28), the mobile app with
+> snap-to-add photos, card-reader payments, storefront and Orders API (see [Roadmap](#roadmap)).
+> A guide for shop owners is in [docs/guide/shop-owner.md](docs/guide/shop-owner.md).
 
 ## Contents
 
@@ -228,15 +244,17 @@ never commit secrets, real customer data or `.env` files.
 
 ## Roadmap
 
-| Phase          | Delivers                                                                                                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Foundations | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                                                                                         |
-| 1. Starter     | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT                                                                 |
-| 2. Pilot       | Offline POS sync service (a first offline till already works, ADR 0006), card/QR payments, storefront and Orders API, NATS JetStream event bus adapter, one real shoe store live, external penetration test |
-| 3. Growth      | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                                                                                |
-| 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                                                                                              |
+| Phase             | Delivers                                                                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations ✅ | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                                                                                         |
+| 1. Starter        | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT                                                                 |
+| 2. Pilot          | Offline POS sync service (a first offline till already works, ADR 0006), card/QR payments, storefront and Orders API, NATS JetStream event bus adapter, one real shoe store live, external penetration test |
+| 3. Growth         | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                                                                                |
+| 4. Enterprise     | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                                                                                              |
 
-Progress is tracked in GitHub issues and milestones.
+Phase 1 is built except the mobile app (snap-to-add photos) and per-outlet access limits.
+Transfers and reorder points (planned for phase 3) were built early because they were cheap
+on top of the ledger. Progress is tracked in GitHub issues and milestones.
 
 ## End-to-end tests
 
