@@ -28,8 +28,9 @@ miscounts stock**.
 > A staff phone app (Expo) for scanning, receiving, counting and low stock is in
 > [apps/mobile](apps/mobile/README.md); it is a first version, not yet in the stores.
 >
-> Not built yet: per-outlet access limits and MFA (#27, #28), snap-to-add product photos,
-> card-reader payments, storefront and Orders API (see [Roadmap](#roadmap)).
+> Not built yet: passkeys, SBOM and image signing (#30), snap-to-add product photos,
+> card-reader payments, storefront and Orders API (see [Roadmap](#roadmap)). The mobile app
+> in `apps/mobile` is a starter that has not yet been run on a real device.
 > A guide for shop owners is in [docs/guide/shop-owner.md](docs/guide/shop-owner.md).
 
 ## Contents
