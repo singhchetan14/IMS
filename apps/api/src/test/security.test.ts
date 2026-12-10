@@ -239,6 +239,21 @@ describe('security invariants (HTTP)', () => {
     await sell(799_900, `sec-list-${Date.now()}`).expect(201);
   });
 
+  it('ends a session after the absolute lifetime, however often it is refreshed', async () => {
+    const victim = await signUpShop(app, 'Old Session Shoes');
+    await post(victim, '/v1/auth/refresh').expect(200);
+    // Pretend this sign-in happened 31 days ago (family ids are UUIDv7: time in the first 48 bits).
+    const hex = (Date.now() - 31 * 86_400_000).toString(16).padStart(12, '0');
+    const oldFamily = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-7000-8000-000000000001`;
+    await withAdmin((c) =>
+      c.query(`update identity.refresh_tokens set family_id = $1 where tenant_id = $2`, [
+        oldFamily,
+        victim.user.tenantId,
+      ]),
+    );
+    await post(victim, '/v1/auth/refresh').expect(401);
+  });
+
   it('never leaks stack traces or SQL in errors', async () => {
     const res = await shop.agent
       .get('/v1/catalog/styles/not-a-uuid')
