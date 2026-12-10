@@ -36,6 +36,9 @@ export const PERMISSIONS = [
   'customers:manage',
   'purchasing:read',
   'purchasing:manage',
+  'counts:count',
+  'counts:manage',
+  'transfers:manage',
   'audit:read',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -52,7 +55,15 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'purchasing:read',
     'purchasing:manage',
   ],
-  warehouse: [...READ_ALL, 'inventory:receive', 'inventory:adjust', 'purchasing:read'],
+  warehouse: [
+    ...READ_ALL,
+    'inventory:receive',
+    'inventory:adjust',
+    'purchasing:read',
+    'counts:count',
+    'counts:manage',
+    'transfers:manage',
+  ],
   store_manager: [
     ...READ_ALL,
     'users:read',
@@ -65,10 +76,14 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'sales:discount',
     'customers:read',
     'customers:manage',
+    'counts:count',
+    'counts:manage',
+    'transfers:manage',
   ],
   cashier: [
     ...READ_ALL,
     'inventory:sell',
+    'counts:count',
     'sales:read',
     'sales:create',
     'customers:read',
