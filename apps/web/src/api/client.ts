@@ -36,6 +36,7 @@ const NO_REFRESH = [
   '/v1/auth/login',
   '/v1/auth/refresh',
   '/v1/auth/logout',
+  '/v1/auth/mfa/verify',
   '/v1/onboarding/signup',
 ];
 

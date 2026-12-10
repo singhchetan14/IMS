@@ -26,6 +26,15 @@ test('the owner adds a cashier, who can sell but not manage staff', async ({ pag
     await cashier.getByRole('button', { name: /sign in/i }).click();
     await expect(cashier.getByRole('link', { name: /sell/i }).first()).toBeVisible();
     await expect(cashier.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+
+    await test.step('the owner deactivates the cashier, who is signed out', async () => {
+      await page.getByRole('button', { name: 'Manage Sita' }).click();
+      await page.getByRole('button', { name: 'Deactivate' }).click();
+      await expect(page.getByText('Deactivated and signed out everywhere.')).toBeVisible();
+      await expect(page.getByText('Deactivated', { exact: true })).toBeVisible();
+      await cashier.reload();
+      await expect(cashier.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    });
     await context.close();
   });
 });

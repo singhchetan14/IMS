@@ -1011,3 +1011,41 @@ td.pos {
     display: none;
   }
 }
+
+/* Two-factor sign-in */
+.mfa-banner {
+  margin-bottom: 12px;
+}
+.qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
+  gap: 4px 16px;
+  padding-left: 1.5em;
+  font-family: ui-monospace, monospace;
+}
+.list li.staff-row {
+  display: block;
+}
+.staff-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.staff-main .badge {
+  margin-left: 4px;
+}
+.staff-manage {
+  margin-top: 8px;
+}
+.staff-manage fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}

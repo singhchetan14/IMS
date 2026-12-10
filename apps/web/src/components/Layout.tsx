@@ -1,5 +1,5 @@
 import type { Permission } from '@ims/shared';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { type MessageKey, useI18n } from '../lib/i18n';
 import { ConnectionStatus } from './ConnectionStatus';
@@ -29,13 +29,18 @@ const NAV: NavItem[] = [
   { to: '/users', label: 'nav.users', icon: '☻', permission: 'users:read' },
   { to: '/locations', label: 'nav.locations', icon: '⌖', permission: 'locations:read' },
   { to: '/audit', label: 'nav.audit', icon: '✓', permission: 'audit:read' },
+  { to: '/account', label: 'nav.account', icon: '⚙' },
 ];
 
 export function Layout() {
-  const { user, can, signOut } = useAuth();
+  const { user, mfa, can, signOut } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
   const items = NAV.filter((n) => !n.permission || can(n.permission));
+  const onAccount = location.pathname === '/account';
+  // MFA_ENFORCEMENT=enforce: the server refuses everything else until two-factor is set up.
+  if (mfa?.enforced && !onAccount) return <Navigate to="/account" replace />;
 
   return (
     <div className="shell">
@@ -82,6 +87,11 @@ export function Layout() {
       </aside>
       <main id="main" className="main" tabIndex={-1}>
         <ConnectionStatus />
+        {mfa?.enrolmentRequired && !onAccount && (
+          <p className="notice bad mfa-banner" role="status">
+            Owners and admins must use two-factor sign-in. <Link to="/account">Set it up now</Link>
+          </p>
+        )}
         <Outlet />
       </main>
     </div>

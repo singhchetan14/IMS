@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
+import { Account } from './pages/Account';
 import { Audit } from './pages/Audit';
 import { Customers } from './pages/Customers';
 import { Home } from './pages/Home';
@@ -186,6 +187,7 @@ export function App() {
             </RequirePermission>
           }
         />
+        <Route path="account" element={<Account />} />
         <Route
           path="audit"
           element={
