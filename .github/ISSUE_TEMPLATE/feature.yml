@@ -1,0 +1,43 @@
+name: Feature
+description: A new capability or improvement
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who needs this and why? Use the shoe-store example where it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable statements, e.g. "A cashier can sell a size 9 and stock drops by one."
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Area
+      options:
+        - Core: identity and tenants
+        - Core: catalog
+        - Core: inventory and ledger
+        - Core: purchasing and suppliers
+        - Core: sales and customers
+        - Core: audit
+        - Web app
+        - POS
+        - Mobile app
+        - Reporting
+        - Infrastructure / CI
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security notes
+      description: Data touched, roles allowed, ASVS requirements, threat-model notes.
