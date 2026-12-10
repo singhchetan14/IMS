@@ -9,6 +9,8 @@ export interface Variant {
   width: string | null;
   barcode: string | null;
   active: boolean;
+  /** Send as If-Match when editing. */
+  etag?: string;
 }
 
 export interface Style {
@@ -22,6 +24,7 @@ export interface Style {
   currency: string;
   active: boolean;
   createdAt: string;
+  etag?: string;
   variants: Variant[];
 }
 
@@ -292,4 +295,124 @@ export interface OwnerDashboard {
     action: DashboardAction;
   } | null;
   recentMovements: (Movement & { variant: VariantSummary | null })[];
+}
+
+export type CountStatus = 'draft' | 'counting' | 'review' | 'posted' | 'cancelled';
+
+export interface CountSummary {
+  id: string;
+  number: string;
+  locationId: string;
+  scope: 'all' | 'category' | 'variants';
+  category: string | null;
+  blind: boolean;
+  status: CountStatus;
+  note: string | null;
+  createdAt: string;
+  postedAt: string | null;
+}
+
+export interface CountLine {
+  id: string;
+  variantId: string;
+  variant: VariantSummary | null;
+  inScope: boolean;
+  countedQuantity: number | null;
+  countedAt: string | null;
+  expectedQuantity: number | null;
+  variance: number | null;
+  postedVariance: number | null;
+}
+
+export interface StockCount extends CountSummary {
+  showsExpected: boolean;
+  summary: { lines: number; counted: number; uncounted: number; netVariance: number | null };
+  lines: CountLine[];
+}
+
+export type TransferStatus = 'requested' | 'approved' | 'in_transit' | 'received' | 'cancelled';
+
+export interface TransferSummary {
+  id: string;
+  number: string;
+  fromLocationId: string;
+  toLocationId: string;
+  status: TransferStatus;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface TransferLine {
+  id: string;
+  variantId: string;
+  variant: VariantSummary | null;
+  quantityRequested: number;
+  quantityShipped: number;
+  quantityReceived: number;
+  quantityShort: number;
+}
+
+export interface Transfer extends TransferSummary {
+  fromLocationName: string | null;
+  toLocationName: string | null;
+  lines: TransferLine[];
+}
+
+export interface LabelData {
+  variantId: string;
+  styleName: string;
+  brand: string | null;
+  sku: string;
+  color: string;
+  size: string;
+  width: string | null;
+  barcode: string | null;
+  priceMinor: number | null;
+  currency: string;
+}
+
+export interface SellThroughRow {
+  key: string;
+  styleCode: string | null;
+  styleName: string | null;
+  sku: string | null;
+  color: string | null;
+  size: string | null;
+  opening: number;
+  received: number;
+  sold: number;
+  closing: number;
+  sellThroughPercent: number | null;
+}
+
+export type AgingBucket = '0-30' | '31-60' | '61-90' | '90+';
+
+export interface AgingRow {
+  variantId: string;
+  locationId: string;
+  locationCode: string;
+  sku: string;
+  styleName: string;
+  color: string;
+  size: string;
+  onHand: number;
+  lastReceivedAt: string | null;
+  ageDays: number;
+  bucket: AgingBucket;
+}
+
+export interface StockAgingReport {
+  asOf: string;
+  rows: AgingRow[];
+  totals: Record<AgingBucket, number>;
+}
+
+export interface BrokenRunRow {
+  styleId: string;
+  styleCode: string;
+  styleName: string;
+  color: string;
+  coreSizes: string[];
+  inStock: string[];
+  missing: string[];
 }

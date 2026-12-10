@@ -271,7 +271,7 @@ export class ReplenishmentService implements OnModuleInit {
    */
   async lowStockInTx(tx: Tx, filter: { locationId?: string } = {}): Promise<LowStockItem[]> {
     const [balances, rules, fallback, onOrder] = await Promise.all([
-      this.inventory.balancesInTx(tx, { locationId: filter.locationId }),
+      this.inventory.balancesFilteredInTx(tx, { locationId: filter.locationId }),
       tx
         .select()
         .from(reorderRules)

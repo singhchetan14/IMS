@@ -1,5 +1,5 @@
 {
-  "id": "9e6371cb-b4fa-4aa3-9e18-dd4560402b41",
+  "id": "77b78ce8-fff4-4344-ad66-b3a5a7939cc6",
   "prevId": "200d04b0-1cee-41b4-8d10-8d892766fb92",
   "version": "7",
   "dialect": "postgresql",
@@ -414,12 +414,8 @@
           "tableFrom": "variants",
           "tableTo": "styles",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "style_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["style_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -531,12 +527,8 @@
           "tableFrom": "refresh_tokens",
           "tableTo": "tenants",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -545,12 +537,8 @@
           "tableFrom": "refresh_tokens",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -749,12 +737,8 @@
           "tableFrom": "users",
           "tableTo": "tenants",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -903,12 +887,8 @@
           "tableFrom": "stock_balances",
           "tableTo": "locations",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "location_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["location_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -916,11 +896,7 @@
       "compositePrimaryKeys": {
         "stock_balances_tenant_id_variant_id_location_id_pk": {
           "name": "stock_balances_tenant_id_variant_id_location_id_pk",
-          "columns": [
-            "tenant_id",
-            "variant_id",
-            "location_id"
-          ]
+          "columns": ["tenant_id", "variant_id", "location_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1106,12 +1082,8 @@
           "tableFrom": "stock_movements",
           "tableTo": "locations",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "location_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["location_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2414,27 +2386,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "orders_created_idx": {
-          "name": "orders_created_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2811,12 +2762,24 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "replenishment.rules": {
-      "name": "rules",
-      "schema": "replenishment",
+    "counts.stock_count_lines": {
+      "name": "stock_count_lines",
+      "schema": "counts",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
         "tenant_id": {
           "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count_id": {
+          "name": "count_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -2827,48 +2790,48 @@
           "primaryKey": false,
           "notNull": true
         },
-        "location_id": {
-          "name": "location_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "min": {
-          "name": "min",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "max": {
-          "name": "max",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reorder_point": {
-          "name": "reorder_point",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "preferred_supplier_id": {
-          "name": "preferred_supplier_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "active": {
-          "name": "active",
+        "in_scope": {
+          "name": "in_scope",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": true
         },
-        "updated_by": {
-          "name": "updated_by",
+        "counted_quantity": {
+          "name": "counted_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_at_count": {
+          "name": "expected_at_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counted_by": {
+          "name": "counted_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_variance": {
+          "name": "posted_variance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "movement_id": {
+          "name": "movement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2886,8 +2849,217 @@
         }
       },
       "indexes": {
-        "rules_location_idx": {
-          "name": "rules_location_idx",
+        "stock_count_lines_count_variant_key": {
+          "name": "stock_count_lines_count_variant_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "count_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "variant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "counts.stock_counts": {
+      "name": "stock_counts",
+      "schema": "counts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "count_scope",
+          "typeSchema": "counts",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "blind": {
+          "name": "blind",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "status": {
+          "name": "status",
+          "type": "count_status",
+          "typeSchema": "counts",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_by": {
+          "name": "posted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "post_idempotency_key": {
+          "name": "post_idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "post_request_hash": {
+          "name": "post_request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stock_counts_tenant_seq_key": {
+          "name": "stock_counts_tenant_seq_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_counts_tenant_number_key": {
+          "name": "stock_counts_tenant_number_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_counts_location_idx": {
+          "name": "stock_counts_location_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -2900,6 +3072,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": false,
@@ -2909,53 +3087,73 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "rules_tenant_id_variant_id_location_id_pk": {
-          "name": "rules_tenant_id_variant_id_location_id_pk",
-          "columns": [
-            "tenant_id",
-            "variant_id",
-            "location_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "rules_values_valid": {
-          "name": "rules_values_valid",
-          "value": "\"replenishment\".\"rules\".\"min\" >= 0 AND \"replenishment\".\"rules\".\"max\" >= \"replenishment\".\"rules\".\"min\" AND \"replenishment\".\"rules\".\"reorder_point\" >= 0 AND \"replenishment\".\"rules\".\"reorder_point\" <= \"replenishment\".\"rules\".\"max\""
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "replenishment.settings": {
-      "name": "settings",
-      "schema": "replenishment",
+    "transfers.stock_transfer_lines": {
+      "name": "stock_transfer_lines",
+      "schema": "transfers",
       "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
+        "id": {
+          "name": "id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
         },
-        "default_reorder_point": {
-          "name": "default_reorder_point",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "default_max": {
-          "name": "default_max",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
+        "tenant_id": {
+          "name": "tenant_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "transfer_id": {
+          "name": "transfer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_requested": {
+          "name": "quantity_requested",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_shipped": {
+          "name": "quantity_shipped",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "quantity_received": {
+          "name": "quantity_received",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "quantity_short": {
+          "name": "quantity_short",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "updated_at": {
           "name": "updated_at",
@@ -2965,17 +3163,265 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "stock_transfer_lines_transfer_variant_key": {
+          "name": "stock_transfer_lines_transfer_variant_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "transfer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "variant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "settings_values_valid": {
-          "name": "settings_values_valid",
-          "value": "\"replenishment\".\"settings\".\"default_reorder_point\" >= 0 AND \"replenishment\".\"settings\".\"default_max\" >= \"replenishment\".\"settings\".\"default_reorder_point\""
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "transfers.stock_transfers": {
+      "name": "stock_transfers",
+      "schema": "transfers",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_location_id": {
+          "name": "from_location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_location_id": {
+          "name": "to_location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transit_location_id": {
+          "name": "transit_location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "transfer_status",
+          "typeSchema": "transfers",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'requested'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shipped_by": {
+          "name": "shipped_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shipped_at": {
+          "name": "shipped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ship_idempotency_key": {
+          "name": "ship_idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ship_request_hash": {
+          "name": "ship_request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_by": {
+          "name": "received_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receive_idempotency_key": {
+          "name": "receive_idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receive_request_hash": {
+          "name": "receive_request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receive_note": {
+          "name": "receive_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
+      "indexes": {
+        "stock_transfers_tenant_seq_key": {
+          "name": "stock_transfers_tenant_seq_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_transfers_tenant_number_key": {
+          "name": "stock_transfers_tenant_number_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_transfers_status_idx": {
+          "name": "stock_transfers_status_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
@@ -2983,62 +3429,47 @@
     "identity.plan_tier": {
       "name": "plan_tier",
       "schema": "identity",
-      "values": [
-        "starter",
-        "growth",
-        "enterprise"
-      ]
+      "values": ["starter", "growth", "enterprise"]
     },
     "identity.tenant_status": {
       "name": "tenant_status",
       "schema": "identity",
-      "values": [
-        "active",
-        "suspended",
-        "closed"
-      ]
+      "values": ["active", "suspended", "closed"]
     },
     "inventory.location_type": {
       "name": "location_type",
       "schema": "inventory",
-      "values": [
-        "store",
-        "warehouse",
-        "display",
-        "in_transit"
-      ]
+      "values": ["store", "warehouse", "display", "in_transit"]
     },
     "purchasing.purchase_order_status": {
       "name": "purchase_order_status",
       "schema": "purchasing",
-      "values": [
-        "draft",
-        "ordered",
-        "partially_received",
-        "received",
-        "cancelled"
-      ]
+      "values": ["draft", "ordered", "partially_received", "received", "cancelled"]
     },
     "sales.order_status": {
       "name": "order_status",
       "schema": "sales",
-      "values": [
-        "completed",
-        "partially_returned",
-        "returned"
-      ]
+      "values": ["completed", "partially_returned", "returned"]
     },
     "sales.payment_method": {
       "name": "payment_method",
       "schema": "sales",
-      "values": [
-        "cash",
-        "card",
-        "esewa",
-        "khalti",
-        "fonepay",
-        "other"
-      ]
+      "values": ["cash", "card", "esewa", "khalti", "fonepay", "other"]
+    },
+    "counts.count_scope": {
+      "name": "count_scope",
+      "schema": "counts",
+      "values": ["all", "category", "variants"]
+    },
+    "counts.count_status": {
+      "name": "count_status",
+      "schema": "counts",
+      "values": ["draft", "counting", "review", "posted", "cancelled"]
+    },
+    "transfers.transfer_status": {
+      "name": "transfer_status",
+      "schema": "transfers",
+      "values": ["requested", "approved", "in_transit", "received", "cancelled"]
     }
   },
   "schemas": {
@@ -3049,7 +3480,8 @@
     "platform": "platform",
     "purchasing": "purchasing",
     "sales": "sales",
-    "replenishment": "replenishment"
+    "counts": "counts",
+    "transfers": "transfers"
   },
   "sequences": {},
   "roles": {},

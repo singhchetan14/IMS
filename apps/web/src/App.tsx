@@ -7,12 +7,16 @@ import { Loading } from './components/ui';
 import { Audit } from './pages/Audit';
 import { Customers } from './pages/Customers';
 import { Home } from './pages/Home';
+import { Labels } from './pages/Labels';
+import { Reports } from './pages/Reports';
 import { Locations } from './pages/Locations';
 import { Pos } from './pages/Pos';
 import { Products } from './pages/Products';
 import { Sales } from './pages/Sales';
 import { Purchasing } from './pages/Purchasing';
 import { Reorder } from './pages/Reorder';
+import { Counts } from './pages/Counts';
+import { Transfers } from './pages/Transfers';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { Stock } from './pages/Stock';
@@ -121,6 +125,38 @@ export function App() {
           element={
             <RequirePermission permission="replenishment:read">
               <Reorder />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="counts"
+          element={
+            <RequirePermission permission="counts:count">
+              <Counts />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="reports"
+          element={
+            <RequirePermission permission="reports:read">
+              <Reports />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="transfers"
+          element={
+            <RequirePermission permission="inventory:read">
+              <Transfers />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="labels"
+          element={
+            <RequirePermission permission="catalog:read">
+              <Labels />
             </RequirePermission>
           }
         />

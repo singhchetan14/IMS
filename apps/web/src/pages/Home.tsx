@@ -13,6 +13,7 @@ import { Dialog, Empty, ErrorNote, Loading } from '../components/ui';
 import { formatMoney } from '../lib/money';
 import { describeDraftOrders } from './reorderShared';
 import { reasonLabel } from './stockShared';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 
 function itemLabel(v: VariantSummary | null): string {
   if (!v) return 'Item';
@@ -40,6 +41,7 @@ export function Home() {
           <h1>Hello, {user?.name.split(' ')[0]}</h1>
           <p className="muted">Here is what needs attention today.</p>
         </div>
+        <LanguageSwitch className="mobile-only" />
         <button
           type="button"
           className="btn ghost mobile-only"

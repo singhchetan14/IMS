@@ -4,6 +4,7 @@ import {
   type CreateReturnInput,
   type CreateSaleInput,
   hasPermission,
+  isoBs,
   lineAmounts,
   type PaymentInput,
   type PaymentMethod,
@@ -499,8 +500,8 @@ export class SalesService {
         },
         number: sale.number,
         issuedAt: sale.createdAt,
-        // Bikram Sambat date to be added with the Nepali calendar work (issue #16).
-        issuedAtBs: null as string | null,
+        // Bikram Sambat date (YYYY-MM-DD) in Nepal time, as printed on Nepali tax invoices.
+        issuedAtBs: isoBs(sale.createdAt),
         customer: customer ? { name: customer.name } : null,
         currency: sale.currency,
         lines: sale.lines.map((l) => ({

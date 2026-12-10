@@ -92,7 +92,7 @@ session cookies stay `SameSite=Strict` and no CORS is needed. Caddy adds the sec
 headers (Content-Security-Policy, `frame-ancestors 'none'`, `nosniff`, referrer policy).
 The API itself is published only on the server's loopback (`127.0.0.1:3000`).
 
-**HTTPS:** on a local network the default `SITE_ADDRESS=:80` serves plain HTTP. To serve
+**HTTPS:** on a local network the default `SITE_ADDRESS=:8080` (host port 80) serves plain HTTP. To serve
 over the internet, point a domain at the server, open ports 80 and 443, and set
 `SITE_ADDRESS=shop.example.com` and `COOKIE_SECURE=true` in `.env`: Caddy gets and renews a
 free certificate automatically. Configuration lives in

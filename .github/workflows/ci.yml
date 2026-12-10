@@ -120,7 +120,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
       - name: Smoke test the web image
         run: |
-          docker run -d --name web -e API_UPSTREAM=127.0.0.1:9 -p 8080:80 ims-web:ci
+          docker run -d --name web -e API_UPSTREAM=127.0.0.1:9 -p 8080:8080 ims-web:ci
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           curl -fsS -D - -o /dev/null http://127.0.0.1:8080/ | grep -i '^content-security-policy'
           curl -fsS -o /dev/null http://127.0.0.1:8080/stock

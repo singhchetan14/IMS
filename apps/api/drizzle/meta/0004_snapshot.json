@@ -414,12 +414,8 @@
           "tableFrom": "variants",
           "tableTo": "styles",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "style_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["style_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -531,12 +527,8 @@
           "tableFrom": "refresh_tokens",
           "tableTo": "tenants",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -545,12 +537,8 @@
           "tableFrom": "refresh_tokens",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -749,12 +737,8 @@
           "tableFrom": "users",
           "tableTo": "tenants",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tenant_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -903,12 +887,8 @@
           "tableFrom": "stock_balances",
           "tableTo": "locations",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "location_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["location_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -916,11 +896,7 @@
       "compositePrimaryKeys": {
         "stock_balances_tenant_id_variant_id_location_id_pk": {
           "name": "stock_balances_tenant_id_variant_id_location_id_pk",
-          "columns": [
-            "tenant_id",
-            "variant_id",
-            "location_id"
-          ]
+          "columns": ["tenant_id", "variant_id", "location_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1106,12 +1082,8 @@
           "tableFrom": "stock_movements",
           "tableTo": "locations",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "location_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["location_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2795,62 +2767,32 @@
     "identity.plan_tier": {
       "name": "plan_tier",
       "schema": "identity",
-      "values": [
-        "starter",
-        "growth",
-        "enterprise"
-      ]
+      "values": ["starter", "growth", "enterprise"]
     },
     "identity.tenant_status": {
       "name": "tenant_status",
       "schema": "identity",
-      "values": [
-        "active",
-        "suspended",
-        "closed"
-      ]
+      "values": ["active", "suspended", "closed"]
     },
     "inventory.location_type": {
       "name": "location_type",
       "schema": "inventory",
-      "values": [
-        "store",
-        "warehouse",
-        "display",
-        "in_transit"
-      ]
+      "values": ["store", "warehouse", "display", "in_transit"]
     },
     "purchasing.purchase_order_status": {
       "name": "purchase_order_status",
       "schema": "purchasing",
-      "values": [
-        "draft",
-        "ordered",
-        "partially_received",
-        "received",
-        "cancelled"
-      ]
+      "values": ["draft", "ordered", "partially_received", "received", "cancelled"]
     },
     "sales.order_status": {
       "name": "order_status",
       "schema": "sales",
-      "values": [
-        "completed",
-        "partially_returned",
-        "returned"
-      ]
+      "values": ["completed", "partially_returned", "returned"]
     },
     "sales.payment_method": {
       "name": "payment_method",
       "schema": "sales",
-      "values": [
-        "cash",
-        "card",
-        "esewa",
-        "khalti",
-        "fonepay",
-        "other"
-      ]
+      "values": ["cash", "card", "esewa", "khalti", "fonepay", "other"]
     }
   },
   "schemas": {

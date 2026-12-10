@@ -13,6 +13,8 @@ export default defineConfig({
     'purchasing',
     'sales',
     'replenishment',
+    'counts',
+    'transfers',
   ],
   dbCredentials: {
     url: process.env.MIGRATION_DATABASE_URL ?? 'postgres://ims:ims@localhost:5432/ims',
