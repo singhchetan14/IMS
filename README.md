@@ -72,8 +72,10 @@ git clone https://github.com/singhchetan14/IMS.git && cd IMS
 cp .env.example .env
 # Fill in every secret in .env, for example with: openssl rand -base64 48
 docker compose up -d --build
-curl http://localhost:3000/health/ready   # {"status":"ok","database":"up"}
+curl http://localhost/health/ready   # {"status":"ok","database":"up"}
 ```
+
+Then open `http://<server-address>/` in a browser on the shop's network and sign up.
 
 What starts:
 
@@ -83,9 +85,18 @@ What starts:
 | `migrate` | One-shot: applies migrations and sets the `ims_app` role's password   |
 | `api`     | The inventory core, read-only container, non-root, no capabilities    |
 | `backup`  | `pg_dump` every 6 hours into `./backups`, kept 14 days (configurable) |
+| `web`     | Caddy: serves the web app and proxies `/v1` and `/health` to the API  |
 
-Put a reverse proxy with HTTPS (Caddy, nginx) in front of the API for anything beyond a
-local network, then set `COOKIE_SECURE=true` and `TRUST_PROXY_HOPS=1`.
+The browser talks to one address only: Caddy serves the app and forwards API calls, so
+session cookies stay `SameSite=Strict` and no CORS is needed. Caddy adds the security
+headers (Content-Security-Policy, `frame-ancestors 'none'`, `nosniff`, referrer policy).
+The API itself is published only on the server's loopback (`127.0.0.1:3000`).
+
+**HTTPS:** on a local network the default `SITE_ADDRESS=:80` serves plain HTTP. To serve
+over the internet, point a domain at the server, open ports 80 and 443, and set
+`SITE_ADDRESS=shop.example.com` and `COOKIE_SECURE=true` in `.env`: Caddy gets and renews a
+free certificate automatically. Configuration lives in
+[deploy/caddy/Caddyfile](deploy/caddy/Caddyfile).
 
 ## Local development
 
