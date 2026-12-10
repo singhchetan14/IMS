@@ -109,8 +109,6 @@ export const stockMovementSchema = z.object({
   note: z.string().nullable(),
   referenceType: z.string().nullable(),
   referenceId: z.string().nullable(),
-  idempotencyKey: z.string(),
-  requestHash: z.string(),
   balanceAfter: z.number().int(),
   createdBy: id,
   createdAt: timestamp,
