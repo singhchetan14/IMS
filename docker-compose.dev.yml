@@ -1,0 +1,29 @@
+# Local development services only. The API and web app run on the host with `pnpm dev`.
+#   docker compose -f docker-compose.dev.yml up -d
+# Development credentials only; never reuse them anywhere real.
+name: ims-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ims
+    ports:
+      - '5432:5432'
+    volumes:
+      - dev-db:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - '6379:6379'
+
+volumes:
+  dev-db:
