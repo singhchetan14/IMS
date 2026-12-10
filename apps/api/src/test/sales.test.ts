@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { isoBs } from '@ims/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createShoe, idemKey, move, post, signUpShop, startApp, type Shop } from './harness';
@@ -210,6 +211,9 @@ describe('POS sales, returns and exchanges', () => {
     });
     expect(r.totals.taxableMinor + r.totals.vatMinor).toBe(r.totals.totalMinor);
     expect(r.vatInclusive).toBe(true);
+    // Bikram Sambat date of the sale, in Nepal time.
+    expect(r.issuedAtBs).toBe(isoBs(r.issuedAt));
+    expect(r.issuedAtBs).toMatch(/^20[89]\d-(0[1-9]|1[0-2])-\d{2}$/);
   });
 
   it('keeps stock equal to the ledger after sales and returns', async () => {
