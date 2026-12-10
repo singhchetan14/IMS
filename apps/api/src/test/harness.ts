@@ -7,13 +7,17 @@ import { createApp } from '../bootstrap';
 import { loadEnv } from '../config/env';
 import { ADMIN_URL, APP_PASSWORD, TEST_DB, urlFor } from './config';
 
-export async function startApp(): Promise<INestApplication> {
+export async function startApp(
+  overrides: Record<string, string | undefined> = {},
+): Promise<INestApplication> {
   const env = loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: urlFor(ADMIN_URL, TEST_DB, 'ims_app', APP_PASSWORD),
     // A fresh random secret per run; nothing secret is stored in the repo.
     JWT_SECRET: randomBytes(32).toString('hex'),
+    MFA_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     CORS_ORIGINS: 'http://localhost:5173',
+    ...overrides,
   });
   const app = await createApp(env);
   await app.init();

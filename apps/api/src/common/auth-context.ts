@@ -9,6 +9,8 @@ export interface AuthUser {
   roles: Role[];
   /** Outlets this user may work in; null = every location. */
   locationIds: string[] | null;
+  /** Session version the access token was issued for; older tokens are rejected. */
+  sessionVersion?: number;
 }
 
 /** Request metadata recorded with every audit event. */
@@ -23,6 +25,13 @@ export type AuthedRequest = Request & { user?: AuthUser; id?: string };
 export const IS_PUBLIC = 'ims:isPublic';
 /** Marks a route as reachable without signing in. Everything else requires a session. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
+
+export const ALLOW_DURING_MFA_ENROLMENT = 'ims:allowDuringMfaEnrolment';
+/**
+ * Routes a signed-in owner or admin may still use before setting up two-factor sign-in when
+ * MFA_ENFORCEMENT=enforce (their own profile, sign-out, password and two-factor set-up).
+ */
+export const AllowDuringMfaEnrolment = () => SetMetadata(ALLOW_DURING_MFA_ENROLMENT, true);
 
 export const REQUIRED_PERMISSIONS = 'ims:permissions';
 /** The signed-in user needs every listed permission (deny by default). */

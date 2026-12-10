@@ -238,4 +238,34 @@ describe('outlet scope for store roles', () => {
       expect.arrayContaining([saleA, saleB]),
     );
   });
+
+  it('keeps store staff tied to an outlet when their roles or outlets are edited', async () => {
+    const email = `edit-${Date.now()}@example.com`;
+    const created = await post(shop, '/v1/users')
+      .send({ name: 'Edit me', email, password: 'buyer password long enough', roles: ['buyer'] })
+      .expect(201);
+    const id = created.body.user.id as string;
+    // Becoming a cashier without outlets would give a store role every location.
+    await shop.agent
+      .patch(`/v1/users/${id}`)
+      .set('X-Requested-With', 'ims')
+      .send({ roles: ['cashier'] })
+      .expect(400);
+    const ok = await shop.agent
+      .patch(`/v1/users/${id}`)
+      .set('X-Requested-With', 'ims')
+      .send({ roles: ['cashier'], locationIds: [outletA] })
+      .expect(200);
+    expect(ok.body.user.locationIds).toEqual([outletA]);
+    await shop.agent
+      .patch(`/v1/users/${id}`)
+      .set('X-Requested-With', 'ims')
+      .send({ locationIds: null })
+      .expect(400);
+    await shop.agent
+      .patch(`/v1/users/${id}`)
+      .set('X-Requested-With', 'ims')
+      .send({ locationIds: ['0191d1c4-7c35-7d0a-a1b2-1234567890ab'] })
+      .expect(400);
+  });
 });

@@ -39,6 +39,27 @@ export const envSchema = z.object({
   OUTBOX_RELAY_ENABLED: bool.default(false),
   OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
   OUTBOX_RELAY_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
+  /**
+   * Key for encrypting two-factor (TOTP) secrets at rest: 32 random bytes, base64
+   * (openssl rand -base64 32). Required before anyone can turn on two-factor sign-in.
+   */
+  MFA_ENCRYPTION_KEY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
+      .optional(),
+  ),
+  /**
+   * Two-factor sign-in for owners and admins: off (not asked), warn (asked on every sign-in,
+   * can be skipped) or enforce (nothing else works until it is set up).
+   */
+  MFA_ENFORCEMENT: z.enum(['off', 'warn', 'enforce']).default('warn'),
+  /**
+   * How long the API may remember a user's session state (deactivated, signed out everywhere,
+   * roles changed). Revocations take effect on other API processes within this window.
+   */
+  AUTH_REVOCATION_CACHE_MS: z.coerce.number().int().min(0).max(300_000).default(30_000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 

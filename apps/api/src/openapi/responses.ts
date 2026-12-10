@@ -135,4 +135,15 @@ export const auditEventSchema = z.object({
 });
 
 export const userEnvelope = z.object({ user: sessionUserSchema });
+export const staffMemberSchema = sessionUserSchema.extend({
+  active: z.boolean(),
+  mfaEnabled: z.boolean(),
+  lastLoginAt: z.string().nullable(),
+});
+export const staffEnvelope = z.object({ user: staffMemberSchema });
+export const mfaStatusSchema = z.object({
+  enabled: z.boolean(),
+  enrolmentRequired: z.boolean().describe('Owners and admins must set up two-factor sign-in'),
+  enforced: z.boolean().describe('MFA_ENFORCEMENT=enforce: other routes answer 403 until set up'),
+});
 export const items = <T extends z.ZodType>(schema: T) => z.object({ items: z.array(schema) });

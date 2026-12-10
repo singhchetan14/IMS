@@ -27,7 +27,15 @@ const APP_SCHEMAS = [
  * - POST /v1/inventory/movements: the permission depends on the movement reason and is
  *   checked in the handler (REASON_PERMISSION).
  */
-const PERMISSION_EXEMPT = new Set(['GET /v1/auth/me', 'POST /v1/inventory/movements']);
+// Self-service routes: every signed-in user may manage their own password and two-factor.
+const PERMISSION_EXEMPT = new Set([
+  'GET /v1/auth/me',
+  'POST /v1/auth/password',
+  'POST /v1/auth/mfa/totp/setup',
+  'POST /v1/auth/mfa/totp/confirm',
+  'POST /v1/auth/mfa/disable',
+  'POST /v1/inventory/movements',
+]);
 
 /**
  * Known single-column foreign keys between tenant tables, accepted until the next migration

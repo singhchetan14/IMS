@@ -14,7 +14,25 @@ const accessClaims = z.object({
   /** Outlet scope; absent = every location. */
   loc: z.array(z.uuid()).max(100).optional(),
   typ: z.literal('access'),
+  /** Session version (absent on tokens issued before this claim existed = 0). */
+  sv: z.number().int().min(0).optional(),
 });
+
+const mfaChallengeClaims = z.object({
+  sub: z.uuid(),
+  tid: z.uuid(),
+  tsl: z.string(),
+  typ: z.literal('mfa'),
+});
+
+export interface MfaChallenge {
+  userId: string;
+  tenantId: string;
+  tenantSlug: string;
+}
+
+/** The second sign-in step must happen within this many seconds of the password step. */
+export const MFA_CHALLENGE_TTL_SECONDS = 300;
 
 export interface IssuedRefreshToken {
   /** Sent to the client only: `<tenantId>.<tokenId>.<secret>`. */
@@ -39,6 +57,7 @@ export class TokenService {
         roles: user.roles,
         ...(user.locationIds ? { loc: user.locationIds } : {}),
         typ: 'access',
+        sv: user.sessionVersion ?? 0,
       },
       {
         subject: user.id,
@@ -65,7 +84,41 @@ export class TokenService {
         tenantSlug: claims.tsl,
         roles: claims.roles as Role[],
         locationIds: claims.loc ?? null,
+        sessionVersion: claims.sv ?? 0,
       };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * A short-lived, signed proof that the password step succeeded. Sent only as an HttpOnly
+   * cookie scoped to the two-factor endpoint; useless as an access token (other type and
+   * audience).
+   */
+  signMfaChallenge(c: MfaChallenge): Promise<string> {
+    return this.jwt.signAsync(
+      { tid: c.tenantId, tsl: c.tenantSlug, typ: 'mfa' },
+      {
+        subject: c.userId,
+        expiresIn: MFA_CHALLENGE_TTL_SECONDS,
+        issuer: 'ims',
+        audience: 'ims-mfa',
+        algorithm: 'HS256',
+      },
+    );
+  }
+
+  async verifyMfaChallenge(token: string): Promise<MfaChallenge | null> {
+    if (!token) return null;
+    try {
+      const payload: unknown = await this.jwt.verifyAsync(token, {
+        issuer: 'ims',
+        audience: 'ims-mfa',
+        algorithms: ['HS256'],
+      });
+      const c = mfaChallengeClaims.parse(payload);
+      return { userId: c.sub, tenantId: c.tid, tenantSlug: c.tsl };
     } catch {
       return null;
     }

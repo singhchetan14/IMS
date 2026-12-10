@@ -39,6 +39,7 @@ Object.assign(process.env, {
   PORT: process.env.E2E_API_PORT ?? '3401',
   DATABASE_URL: urlFor(dbName, 'ims_app', appPassword),
   JWT_SECRET: randomBytes(32).toString('hex'),
+  MFA_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   CORS_ORIGINS: 'http://localhost:4173',
 });
 require(path.join(root, 'apps/api/dist/main.js'));

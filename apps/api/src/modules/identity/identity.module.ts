@@ -6,8 +6,11 @@ import { InventoryModule } from '../inventory';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { IdentityService } from './identity.service';
+import { MfaController } from './mfa.controller';
+import { MfaService } from './mfa.service';
 import { PasswordPolicyService } from './password-policy.service';
 import { PasswordService } from './password.service';
+import { SessionStateService } from './session-state.service';
 import { TokenService } from './token.service';
 import { UsersController } from './users.controller';
 
@@ -19,12 +22,14 @@ import { UsersController } from './users.controller';
       useFactory: (env: Env) => ({ secret: env.JWT_SECRET }),
     }),
   ],
-  controllers: [AuthController, UsersController],
+  controllers: [AuthController, MfaController, UsersController],
   providers: [
     IdentityService,
     PasswordService,
     PasswordPolicyService,
     TokenService,
+    SessionStateService,
+    MfaService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [IdentityService],
