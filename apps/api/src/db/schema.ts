@@ -1,0 +1,7 @@
+// Aggregates every module's tables for Drizzle Kit and the typed client.
+// Application code must import a module's tables only inside that module.
+export * from '../modules/audit/audit.schema';
+export * from '../modules/catalog/catalog.schema';
+export * from '../modules/identity/identity.schema';
+export * from '../modules/inventory/inventory.schema';
+export * from '../modules/platform/platform.schema';

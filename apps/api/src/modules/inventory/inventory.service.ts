@@ -1,0 +1,298 @@
+import { createHash } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import type { CreateLocationInput, RecordMovementInput, StockBalance } from '@ims/shared';
+import { and, asc, desc, eq, lt, sql, type SQL } from 'drizzle-orm';
+import type { AuthUser, RequestMeta } from '../../common/auth-context';
+import { AppError, notFound } from '../../common/errors';
+import { DatabaseService, type Tx } from '../../db/database.service';
+import { AuditService, canonicalJson } from '../audit';
+import { CatalogService, type VariantSummary } from '../catalog';
+import { OutboxService } from '../platform';
+import { locations, stockBalances, stockMovements } from './inventory.schema';
+
+export type Location = typeof locations.$inferSelect;
+export type StockMovement = typeof stockMovements.$inferSelect;
+
+export interface MovementResult {
+  movement: StockMovement;
+  balance: StockBalance;
+  /** True when this request repeated an earlier one with the same Idempotency-Key. */
+  replayed: boolean;
+}
+
+export interface BalanceRow extends StockBalance {
+  variant: VariantSummary | null;
+}
+
+export interface LedgerMismatch {
+  variantId: string;
+  locationId: string;
+  balance: number;
+  ledger: number;
+}
+
+/**
+ * The stock ledger. Every change to stock is a row in stock_movements; the balance row is
+ * updated in the same transaction with a guarded update, so on-hand can never go below what
+ * is reserved, and a repeated request (same Idempotency-Key) is applied only once.
+ */
+@Injectable()
+export class InventoryService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly catalog: CatalogService,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+  ) {}
+
+  async createLocation(
+    auth: AuthUser,
+    input: CreateLocationInput,
+    meta: RequestMeta,
+  ): Promise<Location> {
+    return this.db.withTenant(auth.tenantId, (tx) =>
+      this.createLocationInTx(tx, auth, input, meta),
+    );
+  }
+
+  /** Public API for onboarding: create a location inside an existing tenant transaction. */
+  async createLocationInTx(
+    tx: Tx,
+    auth: Pick<AuthUser, 'id' | 'tenantId'>,
+    input: CreateLocationInput,
+    meta: RequestMeta,
+  ): Promise<Location> {
+    const [loc] = await tx
+      .insert(locations)
+      .values({ tenantId: auth.tenantId, code: input.code, name: input.name, type: input.type })
+      .returning();
+    if (!loc) throw new Error('Location insert returned no row');
+    await this.audit.record(tx, auth.tenantId, {
+      actorId: auth.id,
+      action: 'inventory.location_created',
+      entityType: 'location',
+      entityId: loc.id,
+      after: input,
+      meta,
+    });
+    return loc;
+  }
+
+  async listLocations(auth: AuthUser): Promise<Location[]> {
+    return this.db.withTenant(auth.tenantId, (tx) =>
+      tx.select().from(locations).orderBy(asc(locations.code)),
+    );
+  }
+
+  async recordMovement(
+    auth: AuthUser,
+    input: RecordMovementInput,
+    idempotencyKey: string,
+    meta: RequestMeta,
+  ): Promise<MovementResult> {
+    const requestHash = createHash('sha256').update(canonicalJson(input)).digest('hex');
+
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      // Serialise requests that share a key, so a retry racing the original waits for it.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`idem:${auth.tenantId}:${idempotencyKey}`}, 0))`,
+      );
+      const [previous] = await tx
+        .select()
+        .from(stockMovements)
+        .where(eq(stockMovements.idempotencyKey, idempotencyKey));
+      if (previous) {
+        if (previous.requestHash !== requestHash) {
+          throw new AppError(
+            'IDEMPOTENCY_KEY_REUSED',
+            'This Idempotency-Key was already used for a different request',
+            422,
+          );
+        }
+        const balance = await this.balanceOf(tx, previous.variantId, previous.locationId);
+        return { movement: previous, balance, replayed: true };
+      }
+
+      const [loc] = await tx
+        .select({ id: locations.id })
+        .from(locations)
+        .where(eq(locations.id, input.locationId));
+      if (!loc) throw notFound('Location');
+      await this.catalog.assertActiveVariant(tx, input.variantId);
+
+      await tx
+        .insert(stockBalances)
+        .values({
+          tenantId: auth.tenantId,
+          variantId: input.variantId,
+          locationId: input.locationId,
+        })
+        .onConflictDoNothing();
+
+      const [updated] = await tx
+        .update(stockBalances)
+        .set({
+          onHand: sql`${stockBalances.onHand} + ${input.quantity}`,
+          version: sql`${stockBalances.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(stockBalances.variantId, input.variantId),
+            eq(stockBalances.locationId, input.locationId),
+            // The guard: never take more than is available (on hand minus reserved).
+            sql`${stockBalances.onHand} - ${stockBalances.reserved} + ${input.quantity} >= 0`,
+          ),
+        )
+        .returning();
+
+      if (!updated) {
+        const current = await this.balanceOf(tx, input.variantId, input.locationId);
+        throw new AppError(
+          'INSUFFICIENT_STOCK',
+          'Not enough stock available for this change',
+          409,
+          {
+            available: current.available,
+            requested: -input.quantity,
+          },
+        );
+      }
+
+      const [movement] = await tx
+        .insert(stockMovements)
+        .values({
+          tenantId: auth.tenantId,
+          variantId: input.variantId,
+          locationId: input.locationId,
+          quantity: input.quantity,
+          reason: input.reason,
+          note: input.note,
+          referenceType: input.referenceType,
+          referenceId: input.referenceId,
+          idempotencyKey,
+          requestHash,
+          balanceAfter: updated.onHand,
+          createdBy: auth.id,
+        })
+        .returning();
+      if (!movement) throw new Error('Movement insert returned no row');
+
+      const balance = toBalance(updated);
+      await this.outbox.publish(tx, auth.tenantId, {
+        topic: 'inventory.stock_changed',
+        aggregateType: 'stock_balance',
+        aggregateId: `${input.variantId}:${input.locationId}`,
+        payload: {
+          movementId: movement.id,
+          ...balance,
+          quantity: input.quantity,
+          reason: input.reason,
+        },
+      });
+      await this.audit.record(tx, auth.tenantId, {
+        actorId: auth.id,
+        action: 'inventory.stock_moved',
+        entityType: 'stock_movement',
+        entityId: movement.id,
+        before: { onHand: updated.onHand - input.quantity },
+        after: { onHand: updated.onHand, quantity: input.quantity, reason: input.reason },
+        meta,
+      });
+      return { movement, balance, replayed: false };
+    });
+  }
+
+  async listBalances(
+    auth: AuthUser,
+    filter: { locationId?: string; variantId?: string; limit: number },
+  ): Promise<BalanceRow[]> {
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      const conditions: SQL[] = [];
+      if (filter.locationId) conditions.push(eq(stockBalances.locationId, filter.locationId));
+      if (filter.variantId) conditions.push(eq(stockBalances.variantId, filter.variantId));
+      const rows = await tx
+        .select()
+        .from(stockBalances)
+        .where(conditions.length ? and(...conditions) : undefined)
+        .orderBy(desc(stockBalances.updatedAt))
+        .limit(filter.limit);
+      const summaries = await this.catalog.variantSummaries(tx, [
+        ...new Set(rows.map((r) => r.variantId)),
+      ]);
+      const byId = new Map(summaries.map((s) => [s.id, s]));
+      return rows.map((r) => ({ ...toBalance(r), variant: byId.get(r.variantId) ?? null }));
+    });
+  }
+
+  async listMovements(
+    auth: AuthUser,
+    filter: { locationId?: string; variantId?: string; beforeSeq?: number; limit: number },
+  ): Promise<StockMovement[]> {
+    return this.db.withTenant(auth.tenantId, (tx) => {
+      const conditions: SQL[] = [];
+      if (filter.locationId) conditions.push(eq(stockMovements.locationId, filter.locationId));
+      if (filter.variantId) conditions.push(eq(stockMovements.variantId, filter.variantId));
+      if (filter.beforeSeq) conditions.push(lt(stockMovements.seq, filter.beforeSeq));
+      return tx
+        .select()
+        .from(stockMovements)
+        .where(conditions.length ? and(...conditions) : undefined)
+        .orderBy(desc(stockMovements.seq))
+        .limit(filter.limit);
+    });
+  }
+
+  /**
+   * Compares every balance with the sum of its ledger movements. An empty result means
+   * stock is exactly what the ledger says. Used by tests, health checks and restore drills.
+   */
+  async reconcile(auth: Pick<AuthUser, 'tenantId'>): Promise<LedgerMismatch[]> {
+    return this.db.withTenant(
+      auth.tenantId,
+      async (tx) => {
+        const result = await tx.execute<{
+          variant_id: string;
+          location_id: string;
+          balance: number;
+          ledger: number;
+        }>(sql`
+          select coalesce(b.variant_id, m.variant_id) as variant_id,
+                 coalesce(b.location_id, m.location_id) as location_id,
+                 coalesce(b.on_hand, 0)::int as balance,
+                 coalesce(m.total, 0)::int as ledger
+          from inventory.stock_balances b
+          full join (
+            select variant_id, location_id, sum(quantity) as total
+            from inventory.stock_movements group by variant_id, location_id
+          ) m on m.variant_id = b.variant_id and m.location_id = b.location_id
+          where coalesce(b.on_hand, 0) <> coalesce(m.total, 0)`);
+        return result.rows.map((r) => ({
+          variantId: r.variant_id,
+          locationId: r.location_id,
+          balance: Number(r.balance),
+          ledger: Number(r.ledger),
+        }));
+      },
+      { isolationLevel: 'repeatable read' },
+    );
+  }
+
+  private async balanceOf(tx: Tx, variantId: string, locationId: string): Promise<StockBalance> {
+    const [row] = await tx
+      .select()
+      .from(stockBalances)
+      .where(and(eq(stockBalances.variantId, variantId), eq(stockBalances.locationId, locationId)));
+    return row ? toBalance(row) : { variantId, locationId, onHand: 0, reserved: 0, available: 0 };
+  }
+}
+
+function toBalance(row: typeof stockBalances.$inferSelect): StockBalance {
+  return {
+    variantId: row.variantId,
+    locationId: row.locationId,
+    onHand: row.onHand,
+    reserved: row.reserved,
+    available: row.onHand - row.reserved,
+  };
+}

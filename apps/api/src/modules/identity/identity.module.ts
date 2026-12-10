@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { ENV, type Env } from '../../config/env';
+import { AuthController } from './auth.controller';
+import { AuthGuard } from './auth.guard';
+import { IdentityService } from './identity.service';
+import { PasswordService } from './password.service';
+import { TokenService } from './token.service';
+import { UsersController } from './users.controller';
+
+@Module({
+  imports: [
+    JwtModule.registerAsync({
+      inject: [ENV],
+      useFactory: (env: Env) => ({ secret: env.JWT_SECRET }),
+    }),
+  ],
+  controllers: [AuthController, UsersController],
+  providers: [
+    IdentityService,
+    PasswordService,
+    TokenService,
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
+  exports: [IdentityService],
+})
+export class IdentityModule {}

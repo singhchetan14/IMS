@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/.vite
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+!.env.example
+backups
+docs
+*.md
+!packages/*/README.md

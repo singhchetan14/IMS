@@ -1,1 +1,195 @@
-# IMS
+# IMS: inventory management for retail
+
+IMS is a multi-tenant inventory management platform for shops and chains, built Nepal-first
+(NPR, 13% VAT) with a shoe store as the worked example, because size, colour and width
+variants are the hardest case. One code base serves a single shop and a multi-outlet chain.
+
+The goal is a system that is **very simple to use day to day** and **never loses or
+miscounts stock**.
+
+> **Status: phase 0 (foundation).** The inventory core runs end to end: shop sign-up,
+> staff sign-in with roles, a product catalog with size grids, stock in and out through an
+> append-only ledger, tenant isolation in the database, and a tamper-evident audit log.
+> Purchasing, sales/POS, transfers, counts, reports and the mobile app come next (see
+> [Roadmap](#roadmap)).
+
+## Contents
+
+- [Architecture](#architecture)
+- [Self-hosting with Docker Compose](#self-hosting-with-docker-compose)
+- [Local development](#local-development)
+- [Project layout](#project-layout)
+- [Security](#security)
+- [Backups and recovery](#backups-and-recovery)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## Architecture
+
+The **inventory core** is one service and the single source of truth. Everything else (POS
+sync, storefront, notifications, reporting, integrations, photo processing) is an
+**attached service** that talks to the core only through its API and events, never its
+database.
+
+```mermaid
+flowchart LR
+  web[Back office web app] --> api
+  pos[POS] --> api
+  mobile[Mobile app] --> api
+  subgraph core[Inventory core - NestJS]
+    api[HTTP API] --> identity & catalog & inventory & audit
+    inventory --> outbox[(Outbox)]
+  end
+  core --> db[(PostgreSQL)]
+  outbox -. events .-> services[Attached services: notifications, reporting, integrations]
+```
+
+- **Modules with hard boundaries** inside the core: `identity`, `catalog`, `inventory`,
+  `audit`, `platform` (outbox), `onboarding`. Each owns its own Postgres schema; a lint rule
+  stops one module importing another's tables.
+- **Stock ledger:** every stock change is a row in `inventory.stock_movements`
+  (append-only). Balances update in the same transaction with a guarded update, so stock
+  can never go below zero, and every write carries an `Idempotency-Key` so a retry never
+  counts twice.
+- **Tenant isolation in the database:** every row has a `tenant_id` and Postgres row-level
+  security filters on it. The API connects as a role that cannot bypass it.
+- **Transactional outbox:** domain events are stored with the change and relayed later, so
+  no event is lost.
+
+More: [docs/architecture.md](docs/architecture.md) and the decision records in
+[docs/adr](docs/adr/README.md).
+
+**Stack:** TypeScript everywhere · Node.js 24 · NestJS 12 · PostgreSQL 18 · Drizzle ORM ·
+Zod (shared validation) · React 19 + Vite (web) · pnpm workspaces · Vitest · Docker.
+
+## Self-hosting with Docker Compose
+
+Runs on any Linux server with Docker (an in-house server is fine). Nothing is tied to a
+cloud provider; see [ADR 0005](docs/adr/0005-nepal-first-and-self-hosted.md).
+
+```bash
+git clone https://github.com/singhchetan14/IMS.git && cd IMS
+cp .env.example .env
+# Fill in every secret in .env, for example with: openssl rand -base64 48
+docker compose up -d --build
+curl http://localhost:3000/health/ready   # {"status":"ok","database":"up"}
+```
+
+What starts:
+
+| Service   | What it does                                                          |
+| --------- | --------------------------------------------------------------------- |
+| `db`      | PostgreSQL 18 with data checksums, on a named volume, not exposed     |
+| `migrate` | One-shot: applies migrations and sets the `ims_app` role's password   |
+| `api`     | The inventory core, read-only container, non-root, no capabilities    |
+| `backup`  | `pg_dump` every 6 hours into `./backups`, kept 14 days (configurable) |
+
+Put a reverse proxy with HTTPS (Caddy, nginx) in front of the API for anything beyond a
+local network, then set `COOKIE_SECURE=true` and `TRUST_PROXY_HOPS=1`.
+
+## Local development
+
+Requirements: Node.js 24 (22.12+ works), pnpm 10 (`corepack enable`), Docker.
+
+```bash
+pnpm install
+docker compose -f docker-compose.dev.yml up -d      # Postgres 18 + Valkey
+cp apps/api/.env.example apps/api/.env
+pnpm --filter @ims/shared build
+pnpm db:migrate                                      # creates schemas, RLS, ims_app role
+pnpm dev                                             # API on :3000, web on :5173
+```
+
+| Command                     | What it does                                        |
+| --------------------------- | --------------------------------------------------- |
+| `pnpm test`                 | Unit and integration tests (needs Postgres running) |
+| `pnpm lint` / `pnpm format` | ESLint / Prettier                                   |
+| `pnpm typecheck`            | TypeScript in every package                         |
+| `pnpm build`                | Builds every package in dependency order            |
+| `pnpm db:generate`          | Generates a migration from schema changes           |
+
+Integration tests create a fresh `ims_test` database through `TEST_ADMIN_DATABASE_URL`
+(default `postgres://postgres:postgres@localhost:5432/postgres`) and run against the real
+database as the `ims_app` role.
+
+Try the API:
+
+```bash
+curl -c jar -H 'content-type: application/json' -H 'x-requested-with: ims' \
+  -d '{"businessName":"Sole Mates","tenantSlug":"sole-mates","ownerName":"Asha","email":"asha@example.com","password":"a long passphrase here"}' \
+  http://localhost:3000/v1/onboarding/signup
+curl -b jar http://localhost:3000/v1/inventory/locations
+```
+
+## Project layout
+
+```text
+apps/
+  api/                 Inventory core (NestJS)
+    src/modules/       identity, catalog, inventory, audit, platform, onboarding, health
+    src/db/            database client, tenant-scoped transactions, migrator
+    src/test/          integration tests (auth, tenant isolation, ledger, audit)
+    drizzle/           SQL migrations (generated + hand-written security migration)
+  web/                 Back office web app (React + Vite)
+packages/
+  shared/              Zod schemas, roles and permissions, shared types
+docs/                  Architecture, decision records, decisions log
+scripts/backup/        Backup loop, restore, restore drill
+.github/               CI, security scans, templates, Dependabot
+```
+
+## Security
+
+The target is **OWASP ASVS 5.0 Level 2**, checked against the OWASP Top 10:2025 and the API
+Security Top 10. In place today:
+
+- Tenant isolation with Postgres row-level security (forced), same-tenant foreign keys, and
+  cross-tenant tests that run on every build.
+- Deny-by-default authorization: every route needs a session unless marked public, and
+  permissions come from roles (owner, admin, buyer, warehouse, store manager, cashier,
+  accountant, auditor).
+- Argon2id password hashing, account lockout, rate-limited sign-in, identical errors for
+  wrong email or password.
+- Short-lived access tokens and rotating refresh tokens in `HttpOnly`, `SameSite=Strict`
+  cookies (never in browser storage), with refresh-token reuse detection, plus an
+  anti-forgery header on every cookie-authenticated write.
+- Strict input validation (unknown fields rejected), no stack traces in responses, security
+  headers (Helmet), CORS allow-list, request body limits, redacted logs.
+- Append-only ledger and hash-chained audit log, enforced by database triggers.
+- CI: CodeQL, gitleaks secret scanning, dependency review, `pnpm audit`, Trivy.
+
+Report vulnerabilities privately: see [SECURITY.md](SECURITY.md). This repository is public:
+never commit secrets, real customer data or `.env` files.
+
+## Backups and recovery
+
+- The `backup` service writes a verified, checksummed `pg_dump` to `./backups` on a schedule.
+  **Copy that folder to another machine or storage**; a backup on the same disk does not
+  survive a disk failure.
+- `scripts/backup/restore.sh <dump> <database-url>` restores a dump.
+- `scripts/backup/verify-restore.sh` is the restore drill: it restores the newest dump into a
+  scratch database and checks that every stock balance equals the sum of its ledger rows.
+  Run it weekly.
+- In a cloud deployment, add point-in-time recovery (WAL archiving or a managed database)
+  and an off-site copy that cannot be deleted.
+
+## Roadmap
+
+| Phase          | Delivers                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                         |
+| 1. Starter     | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT |
+| 2. Pilot       | Offline POS, card/QR payments, storefront and Orders API, one real shoe store live, external penetration test                               |
+| 3. Growth      | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                |
+| 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                              |
+
+Progress is tracked in GitHub issues and milestones.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development process, branch and commit rules,
+and the definition of done.
+
+## License
+
+To be decided by the owner. Until a license is added, all rights are reserved.
