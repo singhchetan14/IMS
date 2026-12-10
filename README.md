@@ -25,8 +25,11 @@ miscounts stock**.
 > - Tenant isolation in the database, tamper-evident audit log, security regression tests
 > - Self-hosting with Docker Compose, backups every 6 hours, nightly restore drill
 >
-> Not built yet: per-outlet access limits and MFA (#27, #28), the mobile app with
-> snap-to-add photos, card-reader payments, storefront and Orders API (see [Roadmap](#roadmap)).
+> A staff phone app (Expo) for scanning, receiving, counting and low stock is in
+> [apps/mobile](apps/mobile/README.md); it is a first version, not yet in the stores.
+>
+> Not built yet: per-outlet access limits and MFA (#27, #28), snap-to-add product photos,
+> card-reader payments, storefront and Orders API (see [Roadmap](#roadmap)).
 > A guide for shop owners is in [docs/guide/shop-owner.md](docs/guide/shop-owner.md).
 
 ## Contents
@@ -127,6 +130,7 @@ cp apps/api/.env.example apps/api/.env
 pnpm --filter @ims/shared build
 pnpm db:migrate                                      # creates schemas, RLS, ims_app role
 pnpm dev                                             # API on :3000, web on :5173
+pnpm dev:mobile                                      # optional: Expo for the phone app
 ```
 
 | Command                          | What it does                                        |
@@ -138,6 +142,7 @@ pnpm dev                                             # API on :3000, web on :517
 | `pnpm db:generate`               | Generates a migration from schema changes           |
 | `pnpm db:seed`                   | Adds the demo shoe shop (see below)                 |
 | `pnpm --filter @ims/api openapi` | Regenerates the API contract `docs/openapi.json`    |
+| `pnpm dev:mobile`                | Starts the phone app (see apps/mobile/README.md)    |
 
 Integration tests create a fresh `ims_test` database through `TEST_ADMIN_DATABASE_URL`
 (default `postgres://postgres:postgres@localhost:5432/postgres`) and run against the real
@@ -179,6 +184,7 @@ apps/
     src/test/          integration tests (auth, tenant isolation, ledger, audit)
     drizzle/           SQL migrations (generated + hand-written security migration)
   web/                 Back office web app (React + Vite)
+  mobile/              Staff phone app (Expo / React Native): scan, receive, count, low stock
 packages/
   shared/              Zod schemas, roles and permissions, shared types
 docs/                  Architecture, decision records, decisions log
@@ -252,7 +258,8 @@ never commit secrets, real customer data or `.env` files.
 | 3. Growth         | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                                                                                |
 | 4. Enterprise     | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                                                                                              |
 
-Phase 1 is built except the mobile app (snap-to-add photos) and per-outlet access limits.
+Phase 1 is built except snap-to-add photos (the mobile app has a first version without it)
+and per-outlet access limits.
 Transfers and reorder points (planned for phase 3) were built early because they were cheap
 on top of the ledger. Progress is tracked in GitHub issues and milestones.
 
