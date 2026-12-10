@@ -43,6 +43,16 @@ export class AppModule implements NestModule {
               res.setHeader('x-request-id', id);
               return id;
             },
+            // Query strings can carry personal data (for example a customer search by phone),
+            // so request logs keep only the path (ASVS V16.2).
+            serializers: {
+              req: (req: { url?: string; query?: unknown; params?: unknown }) => ({
+                ...req,
+                url: typeof req.url === 'string' ? req.url.split('?')[0] : req.url,
+                query: undefined,
+                params: undefined,
+              }),
+            },
             // Never log credentials, tokens or cookies.
             redact: {
               paths: [
@@ -50,6 +60,11 @@ export class AppModule implements NestModule {
                 'req.headers.cookie',
                 'res.headers["set-cookie"]',
                 '*.password',
+                '*.newPassword',
+                '*.token',
+                '*.refreshToken',
+                '*.accessToken',
+                'req.headers["idempotency-key"]',
               ],
               censor: '[redacted]',
             },

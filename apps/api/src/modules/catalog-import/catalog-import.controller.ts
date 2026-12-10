@@ -1,4 +1,5 @@
 import { Body, Controller, Headers, HttpCode, Post, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   importCommitSchema,
   type ImportCommitInput,
@@ -22,6 +23,8 @@ export class CatalogImportController {
   constructor(private readonly imports: CatalogImportService) {}
 
   /** Parses the file, suggests a column mapping and reports problems per line. Saves nothing. */
+  // Heavy or sensitive writes get a tighter per-client limit than the default.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('preview')
   @HttpCode(200)
   @RequirePermissions('catalog:write')
@@ -33,6 +36,8 @@ export class CatalogImportController {
   }
 
   /** Imports the file in one transaction. Requires an Idempotency-Key header. */
+  // Heavy or sensitive writes get a tighter per-client limit than the default.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('commit')
   @HttpCode(201)
   @RequirePermissions('catalog:write')

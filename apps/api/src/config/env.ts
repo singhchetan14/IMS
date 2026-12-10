@@ -18,6 +18,8 @@ export const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  /** Absolute session lifetime: after this many days from sign-in, sign in again (ASVS V7.3). */
+  SESSION_MAX_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   /** Comma-separated list of browser origins allowed to call the API with cookies. */
   CORS_ORIGINS: z
     .string()

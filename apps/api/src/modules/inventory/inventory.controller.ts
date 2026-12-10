@@ -22,7 +22,17 @@ import {
 } from '../../common/auth-context';
 import { AppError, forbidden } from '../../common/errors';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import { InventoryService } from './inventory.service';
+import { InventoryService, type StockMovement } from './inventory.service';
+
+/**
+ * Movements as clients see them: without the Idempotency-Key and request hash, which are
+ * internal replay-protection data and must not be shown to other users (OWASP API3).
+ */
+export type PublicMovement = Omit<StockMovement, 'idempotencyKey' | 'requestHash'>;
+export function toPublicMovement(m: StockMovement): PublicMovement {
+  const { idempotencyKey: _key, requestHash: _hash, ...rest } = m;
+  return rest;
+}
 
 const listQuery = listBalancesQuerySchema;
 const movementsQuery = listMovementsQuerySchema;
@@ -87,7 +97,7 @@ export class InventoryController {
       res.status(200);
       res.setHeader('Idempotent-Replayed', 'true');
     }
-    return result;
+    return { ...result, movement: toPublicMovement(result.movement) };
   }
 
   @Get('balances')
@@ -107,7 +117,10 @@ export class InventoryController {
   ) {
     const items = await this.inventory.listMovements(user, q);
     const last = items.at(-1);
-    return { items, nextBeforeSeq: items.length === q.limit && last ? last.seq : null };
+    return {
+      items: items.map(toPublicMovement),
+      nextBeforeSeq: items.length === q.limit && last ? last.seq : null,
+    };
   }
 
   @Get('reconcile')

@@ -63,9 +63,19 @@ export class TokenService {
   }
 
   /** Refresh tokens are opaque random values; only their SHA-256 hash is stored. */
-  issueRefresh(tenantId: string, tokenId: string): IssuedRefreshToken {
+  /**
+   * When a sign-in must end no matter how often it is refreshed. The family id is a UUIDv7,
+   * whose first 48 bits are the sign-in time in milliseconds.
+   */
+  sessionDeadline(familyId: string): Date {
+    const startedMs = parseInt(familyId.replace(/-/g, '').slice(0, 12), 16);
+    return new Date(startedMs + this.env.SESSION_MAX_DAYS * 86_400_000);
+  }
+
+  issueRefresh(tenantId: string, tokenId: string, notAfter?: Date): IssuedRefreshToken {
     const secret = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + this.env.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
+    const sliding = Date.now() + this.env.REFRESH_TOKEN_TTL_DAYS * 86_400_000;
+    const expiresAt = new Date(notAfter ? Math.min(sliding, notAfter.getTime()) : sliding);
     return { token: `${tenantId}.${tokenId}.${secret}`, tokenId, hash: sha256(secret), expiresAt };
   }
 

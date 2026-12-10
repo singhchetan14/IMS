@@ -32,3 +32,9 @@ fixes until the first release.
 - Card numbers will never reach IMS servers: payments will use provider-hosted fields and
   encrypting card readers.
 - CI runs CodeQL, secret scanning, dependency review, `pnpm audit` and Trivy on every change.
+
+## Reviews
+
+- [December 2026 review](docs/security/asvs-review-2026-12.md): findings against ASVS 5.0
+  and the OWASP API Security Top 10, with fixes and open issues. Invariants it established are
+  enforced in CI by `apps/api/src/test/security.test.ts`.

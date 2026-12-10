@@ -193,7 +193,9 @@ export class IdentityService {
         });
         return { error: 'reused' as const };
       }
-      if (row.expiresAt <= new Date()) return { error: 'expired' as const };
+      if (row.expiresAt <= new Date() || this.tokens.sessionDeadline(row.familyId) <= new Date()) {
+        return { error: 'expired' as const };
+      }
 
       const [user] = await tx.select().from(users).where(eq(users.id, row.userId));
       const [tenant] = await tx.select().from(tenants).where(eq(tenants.id, parsed.tenantId));
@@ -322,7 +324,11 @@ export class IdentityService {
   }
 
   private async storeRefresh(tx: Tx, user: SessionUser, familyId: string, meta: RequestMeta) {
-    const issued = this.tokens.issueRefresh(user.tenantId, uuidv7());
+    const issued = this.tokens.issueRefresh(
+      user.tenantId,
+      uuidv7(),
+      this.tokens.sessionDeadline(familyId),
+    );
     await tx.insert(refreshTokens).values({
       id: issued.tokenId,
       tenantId: user.tenantId,
