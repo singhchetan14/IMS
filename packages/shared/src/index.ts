@@ -5,3 +5,4 @@ export * from './inventory.js';
 export * from './permissions.js';
 export * from './purchasing.js';
 export * from './queries.js';
+export * from './sales.js';

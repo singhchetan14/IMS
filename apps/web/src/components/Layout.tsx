@@ -11,8 +11,11 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: '⌂' },
+  { to: '/sell', label: 'Sell', icon: '₨', permission: 'sales:create' },
   { to: '/products', label: 'Products', icon: '▦', permission: 'catalog:read' },
   { to: '/stock', label: 'Stock', icon: '▤', permission: 'inventory:read' },
+  { to: '/sales', label: 'Sales', icon: '≡', permission: 'sales:read' },
+  { to: '/customers', label: 'Customers', icon: '☺', permission: 'customers:read' },
   { to: '/purchasing', label: 'Buying', icon: '⇩', permission: 'purchasing:read' },
   { to: '/locations', label: 'Locations', icon: '⌖', permission: 'locations:read' },
   { to: '/audit', label: 'Audit', icon: '✓', permission: 'audit:read' },

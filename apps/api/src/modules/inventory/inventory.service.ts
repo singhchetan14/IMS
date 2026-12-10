@@ -105,9 +105,9 @@ export class InventoryService {
   }
 
   /**
-   * Public API for other modules (purchasing, sales): records one stock change inside the
+   * Public API for other modules (sales, purchasing): records one stock change inside the
    * caller's tenant transaction, so the business document and its stock movements commit or
-   * roll back together. Same guards and idempotency rules as recordMovement.
+   * roll back together.
    */
   async recordMovementInTx(
     tx: Tx,
@@ -117,6 +117,7 @@ export class InventoryService {
     meta: RequestMeta,
   ): Promise<MovementResult> {
     const requestHash = createHash('sha256').update(canonicalJson(input)).digest('hex');
+
     // Serialise requests that share a key, so a retry racing the original waits for it.
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`idem:${auth.tenantId}:${idempotencyKey}`}, 0))`,
@@ -219,6 +220,12 @@ export class InventoryService {
       meta,
     });
     return { movement, balance, replayed: false };
+  }
+
+  /** Public API for other modules: a location of the current tenant, or null. */
+  async findLocationInTx(tx: Tx, locationId: string): Promise<Location | null> {
+    const [loc] = await tx.select().from(locations).where(eq(locations.id, locationId));
+    return loc ?? null;
   }
 
   async listBalances(

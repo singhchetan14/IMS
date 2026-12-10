@@ -249,6 +249,16 @@ export class IdentityService {
     });
   }
 
+  /** Public API for other modules: the current tenant's display details. */
+  async tenantProfileInTx(tx: Tx, tenantId: string): Promise<{ name: string; slug: string }> {
+    const [t] = await tx
+      .select({ name: tenants.name, slug: tenants.slug })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId));
+    if (!t) throw unauthenticated();
+    return t;
+  }
+
   async listUsers(auth: AuthUser): Promise<SessionUser[]> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const rows = await tx.select().from(users).orderBy(asc(users.createdAt));

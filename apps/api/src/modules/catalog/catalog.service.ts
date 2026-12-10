@@ -12,6 +12,11 @@ export type Style = typeof styles.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
 export type StyleWithVariants = Style & { variants: Variant[] };
 
+export interface VariantPricing extends VariantSummary {
+  priceMinor: number | null;
+  currency: string;
+}
+
 export interface VariantSummary {
   id: string;
   styleId: string;
@@ -145,6 +150,28 @@ export class CatalogService {
   async variantSummaries(tx: Tx, ids: string[]): Promise<VariantSummary[]> {
     if (ids.length === 0) return [];
     return this.summaries(tx, inArray(variants.id, ids));
+  }
+
+  /** Public API for other modules: variant summaries with the style's price (VAT-inclusive). */
+  async variantPricing(tx: Tx, ids: string[]): Promise<VariantPricing[]> {
+    if (ids.length === 0) return [];
+    return tx
+      .select({
+        id: variants.id,
+        styleId: variants.styleId,
+        styleName: styles.name,
+        sku: variants.sku,
+        color: variants.color,
+        size: variants.size,
+        width: variants.width,
+        barcode: variants.barcode,
+        active: variants.active,
+        priceMinor: styles.priceMinor,
+        currency: styles.currency,
+      })
+      .from(variants)
+      .innerJoin(styles, eq(styles.id, variants.styleId))
+      .where(inArray(variants.id, ids));
   }
 
   /** Public API for other modules: is this variant in the catalog and sellable? */

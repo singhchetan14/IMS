@@ -5,9 +5,12 @@ import { useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { Audit } from './pages/Audit';
+import { Customers } from './pages/Customers';
 import { Home } from './pages/Home';
 import { Locations } from './pages/Locations';
+import { Pos } from './pages/Pos';
 import { Products } from './pages/Products';
+import { Sales } from './pages/Sales';
 import { Purchasing } from './pages/Purchasing';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
@@ -77,6 +80,30 @@ export function App() {
           element={
             <RequirePermission permission="inventory:read">
               <Stock />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="sell"
+          element={
+            <RequirePermission permission="sales:create">
+              <Pos />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="sales"
+          element={
+            <RequirePermission permission="sales:read">
+              <Sales />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="customers"
+          element={
+            <RequirePermission permission="customers:read">
+              <Customers />
             </RequirePermission>
           }
         />

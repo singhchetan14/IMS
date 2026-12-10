@@ -16,6 +16,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { PlatformModule } from './modules/platform';
 import { PurchasingModule } from './modules/purchasing';
 import { OpenApiController } from './openapi/openapi.controller';
+import { SalesModule } from './modules/sales';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -65,6 +66,7 @@ export class AppModule implements NestModule {
         InventoryModule,
         OnboardingModule,
         PurchasingModule,
+        SalesModule,
         HealthModule,
       ],
       controllers: [OpenApiController],
