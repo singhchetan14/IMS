@@ -43,6 +43,7 @@ export class TokenService {
   }
 
   async verifyAccess(token: string): Promise<AuthUser | null> {
+    if (!token) return null;
     try {
       const payload: unknown = await this.jwt.verifyAsync(token, {
         issuer: 'ims',

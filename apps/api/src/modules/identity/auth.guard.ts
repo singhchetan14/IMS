@@ -25,7 +25,8 @@ export class AuthGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<AuthedRequest>();
     const token = bearer(req) ?? (req.cookies?.[ACCESS_COOKIE] as string | undefined);
-    const user = token ? await this.tokens.verifyAccess(token) : null;
+    // verifyAccess rejects empty, malformed, expired or forged tokens by returning null.
+    const user = await this.tokens.verifyAccess(token ?? '');
     if (!user) throw unauthenticated();
     req.user = user;
 

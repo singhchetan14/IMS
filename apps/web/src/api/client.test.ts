@@ -28,7 +28,7 @@ describe('api client', () => {
   it('adds the Idempotency-Key header when given', async () => {
     const fetch = vi.fn(async () => json(201, {}));
     const api = createApiClient({ fetch });
-    await api.post('/v1/inventory/movements', {}, { idempotencyKey: 'key-12345678' });
+    await api.post('/v1/inventory/movements', {}, { idempotencyKey: 'key-12345678' }); // gitleaks:allow (test value)
     const [, init] = fetch.mock.calls[0] as unknown as Call;
     expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('key-12345678');
   });

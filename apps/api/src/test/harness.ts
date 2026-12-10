@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { expandSizeGrid, type SessionUser } from '@ims/shared';
 import { Client } from 'pg';
@@ -10,7 +11,8 @@ export async function startApp(): Promise<INestApplication> {
   const env = loadEnv({
     NODE_ENV: 'test',
     DATABASE_URL: urlFor(ADMIN_URL, TEST_DB, 'ims_app', APP_PASSWORD),
-    JWT_SECRET: 'test-secret-that-is-at-least-32-characters-long',
+    // A fresh random secret per run; nothing secret is stored in the repo.
+    JWT_SECRET: randomBytes(32).toString('hex'),
     CORS_ORIGINS: 'http://localhost:5173',
   });
   const app = await createApp(env);
