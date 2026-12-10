@@ -80,3 +80,52 @@ export interface AuditVerification {
 }
 
 export type { SessionUser };
+
+export interface Supplier {
+  id: string;
+  code: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  panNumber: string | null;
+  leadTimeDays: number;
+  notes: string | null;
+  active: boolean;
+}
+
+export type PurchaseOrderStatus =
+  'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled';
+
+export interface PurchaseOrderSummary {
+  id: string;
+  number: string;
+  status: PurchaseOrderStatus;
+  supplierId: string;
+  supplierName: string;
+  locationId: string;
+  expectedDate: string | null;
+  subtotalMinor: number;
+  vatMinor: number;
+  totalMinor: number;
+  createdAt: string;
+}
+
+export interface PurchaseOrderLine {
+  id: string;
+  lineNo: number;
+  variantId: string;
+  quantityOrdered: number;
+  quantityReceived: number;
+  quantityOutstanding: number;
+  unitCostMinor: number;
+  vatMinor: number;
+  variant: VariantSummary | null;
+}
+
+export interface PurchaseOrder extends PurchaseOrderSummary {
+  notes: string | null;
+  lines: PurchaseOrderLine[];
+  receipts: { id: string; createdAt: string; lines: { orderLineId: string; quantity: number }[] }[];
+}
