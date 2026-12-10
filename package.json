@@ -17,7 +17,9 @@
     "test": "pnpm -r test",
     "db:migrate": "pnpm --filter @ims/api db:migrate",
     "db:generate": "pnpm --filter @ims/api db:generate",
-    "db:seed": "pnpm --filter @ims/api db:seed"
+    "db:seed": "pnpm --filter @ims/api db:seed",
+    "e2e": "pnpm --filter @ims/e2e e2e",
+    "drill": "bash scripts/drill/restore-drill.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
