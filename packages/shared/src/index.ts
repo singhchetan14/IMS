@@ -6,3 +6,4 @@ export * from './permissions.js';
 export * from './purchasing.js';
 export * from './queries.js';
 export * from './sales.js';
+export * from './replenishment.js';
