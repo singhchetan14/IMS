@@ -8,7 +8,8 @@ import type {
 } from '@ims/shared';
 import { and, asc, desc, eq, or, sql, type SQL } from 'drizzle-orm';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
-import { AppError, conflict, notFound } from '../../common/errors';
+import { isLocationAllowed, scopeCondition } from '../../common/location-scope';
+import { AppError, conflict, forbidden, notFound } from '../../common/errors';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService, canonicalJson } from '../audit';
 import { CatalogService, type VariantSummary } from '../catalog';
@@ -56,6 +57,7 @@ export class TransfersService {
     input: CreateTransferInput,
     meta: RequestMeta,
   ): Promise<TransferView> {
+    if (!transferVisible(auth, input)) throw notFound('Location');
     return this.db.withTenant(auth.tenantId, async (tx) => {
       for (const id of [input.fromLocationId, input.toLocationId]) {
         const loc = await this.inventory.findLocationInTx(tx, id);
@@ -115,7 +117,7 @@ export class TransfersService {
 
   async approve(auth: AuthUser, transferId: string, meta: RequestMeta): Promise<TransferView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const transfer = await this.lock(tx, transferId);
+      const transfer = await this.lock(tx, auth, transferId);
       if (transfer.status !== 'requested') {
         throw conflict(`A ${transfer.status.replace('_', ' ')} transfer cannot be approved`);
       }
@@ -133,7 +135,7 @@ export class TransfersService {
 
   async cancel(auth: AuthUser, transferId: string, meta: RequestMeta): Promise<TransferView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const transfer = await this.lock(tx, transferId);
+      const transfer = await this.lock(tx, auth, transferId);
       if (transfer.status !== 'requested' && transfer.status !== 'approved') {
         throw conflict('Only a transfer that has not shipped can be cancelled');
       }
@@ -153,7 +155,10 @@ export class TransfersService {
     const requestHash = hash({ transferId, step: 'ship', ...input });
     return this.db.withTenant(auth.tenantId, async (tx) => {
       await this.lockKey(tx, auth, idempotencyKey);
-      const transfer = await this.lock(tx, transferId);
+      const transfer = await this.lock(tx, auth, transferId);
+      if (!isLocationAllowed(auth, transfer.fromLocationId)) {
+        throw forbidden('You can only ship transfers from your own outlets');
+      }
       const replay = await this.replay(tx, transfer, 'ship', idempotencyKey, requestHash);
       if (replay) return replay;
       if (transfer.status !== 'approved') {
@@ -242,7 +247,10 @@ export class TransfersService {
     const requestHash = hash({ transferId, step: 'receive', ...input });
     return this.db.withTenant(auth.tenantId, async (tx) => {
       await this.lockKey(tx, auth, idempotencyKey);
-      const transfer = await this.lock(tx, transferId);
+      const transfer = await this.lock(tx, auth, transferId);
+      if (!isLocationAllowed(auth, transfer.toLocationId)) {
+        throw forbidden('You can only receive transfers into your own outlets');
+      }
       const replay = await this.replay(tx, transfer, 'receive', idempotencyKey, requestHash);
       if (replay) return replay;
       if (transfer.status !== 'in_transit' || !transfer.transitLocationId) {
@@ -328,7 +336,16 @@ export class TransfersService {
   }
 
   async get(auth: AuthUser, transferId: string): Promise<TransferView> {
-    return this.db.withTenant(auth.tenantId, (tx) => this.view(tx, transferId));
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      const [row] = await tx
+        .select({ from: stockTransfers.fromLocationId, to: stockTransfers.toLocationId })
+        .from(stockTransfers)
+        .where(eq(stockTransfers.id, transferId));
+      if (!row || !transferVisible(auth, { fromLocationId: row.from, toLocationId: row.to })) {
+        throw notFound('Transfer');
+      }
+      return this.view(tx, transferId);
+    });
   }
 
   async list(
@@ -337,6 +354,13 @@ export class TransfersService {
   ): Promise<PublicTransfer[]> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const conditions: SQL[] = [];
+      if (auth.locationIds) {
+        const visible = or(
+          scopeCondition(auth, stockTransfers.fromLocationId),
+          scopeCondition(auth, stockTransfers.toLocationId),
+        );
+        if (visible) conditions.push(visible);
+      }
       if (filter.status) conditions.push(eq(stockTransfers.status, filter.status));
       if (filter.locationId) {
         const either = or(
@@ -411,13 +435,13 @@ export class TransfersService {
     );
   }
 
-  private async lock(tx: Tx, transferId: string): Promise<StockTransfer> {
+  private async lock(tx: Tx, auth: AuthUser, transferId: string): Promise<StockTransfer> {
     const [transfer] = await tx
       .select()
       .from(stockTransfers)
       .where(eq(stockTransfers.id, transferId))
       .for('update');
-    if (!transfer) throw notFound('Transfer');
+    if (!transfer || !transferVisible(auth, transfer)) throw notFound('Transfer');
     return transfer;
   }
 
@@ -517,4 +541,12 @@ function pickQuantities(
 
 function hash(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
+}
+
+/** A transfer is visible to a user scoped to its source or its destination outlet. */
+function transferVisible(
+  auth: Pick<AuthUser, 'locationIds'>,
+  t: { fromLocationId: string; toLocationId: string },
+): boolean {
+  return isLocationAllowed(auth, t.fromLocationId) || isLocationAllowed(auth, t.toLocationId);
 }

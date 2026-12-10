@@ -10,6 +10,11 @@ import {
 } from '@ims/shared';
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
+import {
+  assertLocationAllowed,
+  isLocationAllowed,
+  scopeCondition,
+} from '../../common/location-scope';
 import { AppError, conflict, notFound } from '../../common/errors';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService, canonicalJson } from '../audit';
@@ -75,6 +80,7 @@ export class CountsService {
   ) {}
 
   async create(auth: AuthUser, input: CreateCountInput, meta: RequestMeta): Promise<CountView> {
+    assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const location = await this.inventory.findLocationInTx(tx, input.locationId);
       if (!location) throw notFound('Location');
@@ -135,7 +141,7 @@ export class CountsService {
   /** Opens the count for scanning and fixes which items are expected to be counted. */
   async start(auth: AuthUser, countId: string, meta: RequestMeta): Promise<CountView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const count = await this.lockCount(tx, countId);
+      const count = await this.lockCount(tx, auth, countId);
       if (count.status !== 'draft') throw conflict(`A ${count.status} count cannot be started`);
       if (count.scope !== 'variants') {
         const ids = await this.catalog.activeVariantIdsInTx(tx, {
@@ -160,7 +166,7 @@ export class CountsService {
         .from(stockCounts)
         .where(eq(stockCounts.id, countId))
         .for('share');
-      if (!count) throw notFound('Count');
+      if (!count || !isLocationAllowed(auth, count.locationId)) throw notFound('Count');
       if (count.status !== 'counting') {
         throw conflict(
           count.status === 'draft' ? 'Start the count before scanning' : 'This count is closed',
@@ -219,7 +225,7 @@ export class CountsService {
   /** Closes scanning; managers review variances before posting. */
   async submit(auth: AuthUser, countId: string, meta: RequestMeta): Promise<CountView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const count = await this.lockCount(tx, countId);
+      const count = await this.lockCount(tx, auth, countId);
       if (count.status !== 'counting')
         throw conflict(`A ${count.status} count cannot be submitted`);
       await this.setStatus(tx, auth, count, 'review', { submittedAt: new Date() }, meta);
@@ -230,7 +236,7 @@ export class CountsService {
   /** Sends a count under review back for more scanning. */
   async reopen(auth: AuthUser, countId: string, meta: RequestMeta): Promise<CountView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const count = await this.lockCount(tx, countId);
+      const count = await this.lockCount(tx, auth, countId);
       if (count.status !== 'review') throw conflict(`A ${count.status} count cannot be reopened`);
       await this.setStatus(tx, auth, count, 'counting', {}, meta);
       return this.view(tx, auth, countId);
@@ -239,7 +245,7 @@ export class CountsService {
 
   async cancel(auth: AuthUser, countId: string, meta: RequestMeta): Promise<CountView> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      const count = await this.lockCount(tx, countId);
+      const count = await this.lockCount(tx, auth, countId);
       if (!OPEN.includes(count.status))
         throw conflict(`A ${count.status} count cannot be cancelled`);
       await this.setStatus(tx, auth, count, 'cancelled', { cancelledAt: new Date() }, meta);
@@ -265,7 +271,7 @@ export class CountsService {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`count-post:${auth.tenantId}:${idempotencyKey}`}, 0))`,
       );
-      const count = await this.lockCount(tx, countId);
+      const count = await this.lockCount(tx, auth, countId);
       if (count.status === 'posted') {
         if (count.postIdempotencyKey === idempotencyKey) {
           if (count.postRequestHash !== requestHash) {
@@ -379,6 +385,8 @@ export class CountsService {
   ): Promise<StockCount[]> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const conditions: SQL[] = [];
+      const scope = scopeCondition(auth, stockCounts.locationId);
+      if (scope) conditions.push(scope);
       if (filter.status) conditions.push(eq(stockCounts.status, filter.status));
       if (filter.locationId) conditions.push(eq(stockCounts.locationId, filter.locationId));
       const rows = await tx
@@ -403,13 +411,13 @@ export class CountsService {
     }
   }
 
-  private async lockCount(tx: Tx, countId: string): Promise<StockCount> {
+  private async lockCount(tx: Tx, auth: AuthUser, countId: string): Promise<StockCount> {
     const [count] = await tx
       .select()
       .from(stockCounts)
       .where(eq(stockCounts.id, countId))
       .for('update');
-    if (!count) throw notFound('Count');
+    if (!count || !isLocationAllowed(auth, count.locationId)) throw notFound('Count');
     return count;
   }
 
@@ -438,7 +446,7 @@ export class CountsService {
 
   private async view(tx: Tx, auth: AuthUser, countId: string): Promise<CountView> {
     const [count] = await tx.select().from(stockCounts).where(eq(stockCounts.id, countId));
-    if (!count) throw notFound('Count');
+    if (!count || !isLocationAllowed(auth, count.locationId)) throw notFound('Count');
     const lines = await tx
       .select()
       .from(stockCountLines)

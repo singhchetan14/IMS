@@ -11,6 +11,11 @@ import {
 } from '@ims/shared';
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
+import {
+  assertLocationAllowed,
+  isLocationAllowed,
+  scopeCondition,
+} from '../../common/location-scope';
 import { AppError, conflict, forbidden, notFound } from '../../common/errors';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService, canonicalJson } from '../audit';
@@ -167,6 +172,7 @@ export class PurchasingService {
     input: CreatePurchaseOrderInput,
     meta: RequestMeta,
   ): Promise<PurchaseOrderView> {
+    assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, (tx) => this.createOrderInTx(tx, auth, input, meta));
   }
 
@@ -299,13 +305,18 @@ export class PurchasingService {
   /** Open purchase orders expected on or before a date (YYYY-MM-DD), earliest first. */
   async ordersDueInTx(
     tx: Tx,
-    opts: { until: string; limit: number; locationId?: string },
+    opts: { until: string; limit: number; locationId?: string; locationIds?: string[] | null },
   ): Promise<(PurchaseOrder & { supplierName: string })[]> {
     const conditions: SQL[] = [
       inArray(purchaseOrders.status, ['ordered', 'partially_received']),
       sql`${purchaseOrders.expectedDate} <= ${opts.until}`,
     ];
     if (opts.locationId) conditions.push(eq(purchaseOrders.locationId, opts.locationId));
+    const scope = scopeCondition(
+      { locationIds: opts.locationIds ?? null },
+      purchaseOrders.locationId,
+    );
+    if (scope) conditions.push(scope);
     const rows = await tx
       .select({ order: purchaseOrders, supplierName: suppliers.name })
       .from(purchaseOrders)
@@ -337,6 +348,8 @@ export class PurchasingService {
   ) {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const conditions: SQL[] = [];
+      const scope = scopeCondition(auth, purchaseOrders.locationId);
+      if (scope) conditions.push(scope);
       if (opts.status) conditions.push(eq(purchaseOrders.status, opts.status));
       if (opts.supplierId) conditions.push(eq(purchaseOrders.supplierId, opts.supplierId));
       const rows = await tx
@@ -351,7 +364,11 @@ export class PurchasingService {
   }
 
   async getOrder(auth: AuthUser, orderId: string): Promise<PurchaseOrderView> {
-    return this.db.withTenant(auth.tenantId, (tx) => this.view(tx, orderId));
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      const order = await this.view(tx, orderId);
+      assertLocationAllowed(auth, order.locationId, 'Purchase order');
+      return order;
+    });
   }
 
   /**
@@ -385,8 +402,10 @@ export class PurchasingService {
             422,
           );
         }
+        const previousOrder = await this.view(tx, previous.orderId);
+        assertLocationAllowed(auth, previousOrder.locationId, 'Purchase order');
         return {
-          order: await this.view(tx, previous.orderId),
+          order: previousOrder,
           receiptId: previous.id,
           replayed: true,
         };
@@ -397,7 +416,7 @@ export class PurchasingService {
         .from(purchaseOrders)
         .where(eq(purchaseOrders.id, orderId))
         .for('update');
-      if (!order) throw notFound('Purchase order');
+      if (!order || !isLocationAllowed(auth, order.locationId)) throw notFound('Purchase order');
       if (!RECEIVABLE.includes(order.status)) {
         throw conflict(
           order.status === 'draft'
@@ -521,7 +540,7 @@ export class PurchasingService {
         .from(purchaseOrders)
         .where(eq(purchaseOrders.id, orderId))
         .for('update');
-      if (!order) throw notFound('Purchase order');
+      if (!order || !isLocationAllowed(auth, order.locationId)) throw notFound('Purchase order');
       if (!from.includes(order.status)) {
         throw conflict(`A ${order.status.replace('_', ' ')} purchase order cannot become ${to}`);
       }
