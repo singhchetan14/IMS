@@ -197,9 +197,15 @@ never commit secrets, real customer data or `.env` files.
   **Copy that folder to another machine or storage**; a backup on the same disk does not
   survive a disk failure.
 - `scripts/backup/restore.sh <dump> <database-url>` restores a dump.
-- `scripts/backup/verify-restore.sh` is the restore drill: it restores the newest dump into a
-  scratch database and checks that every stock balance equals the sum of its ledger rows.
-  Run it weekly.
+- `scripts/backup/verify-restore.sh` restores the newest dump into a scratch database and
+  checks that every stock balance equals the sum of its ledger rows. Run it weekly.
+- `pnpm drill` (`scripts/drill/restore-drill.sh`) is the full end-to-end restore drill: it
+  creates a shop and stock over HTTP, backs up, drops the database, restores, then signs in
+  again and checks balances, the audit chain and the ledger. It prints `RESTORE DRILL: PASS`
+  or `FAIL`. CI runs it every night (03:00 Nepal time). Use `DRILL_MODE=local` (default,
+  needs `pnpm build` and Postgres client tools) or `DRILL_MODE=compose` on a **test** server
+  only (it drops the compose database).
+- Step-by-step instructions for a real restore: [docs/runbooks/restore.md](docs/runbooks/restore.md).
 - In a cloud deployment, add point-in-time recovery (WAL archiving or a managed database)
   and an off-site copy that cannot be deleted.
 
@@ -214,6 +220,14 @@ never commit secrets, real customer data or `.env` files.
 | 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                              |
 
 Progress is tracked in GitHub issues and milestones.
+
+## End-to-end tests
+
+`pnpm build && pnpm e2e` runs the browser tests in `e2e/` against the production builds on a
+fresh database (`ims_e2e`, superuser URL in `E2E_ADMIN_DATABASE_URL`, default
+`postgres://postgres:postgres@localhost:5432/postgres`), on desktop Chrome and a Pixel 7.
+Install the browser once with `pnpm --filter @ims/e2e exec playwright install chromium`, or point
+`PW_CHROMIUM_PATH` at an existing Chromium.
 
 ## Contributing
 
