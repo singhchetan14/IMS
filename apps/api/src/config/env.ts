@@ -31,6 +31,8 @@ export const envSchema = z.object({
   COOKIE_SECURE: bool.optional(),
   /** Trust X-Forwarded-* from this many proxy hops (reverse proxy / load balancer). */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /** Also check passwords against the Have I Been Pwned range API (needs internet). */
+  PASSWORD_BREACH_API: bool.default(false),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 

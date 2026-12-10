@@ -5,6 +5,7 @@ import { ENV, type Env } from '../../config/env';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { IdentityService } from './identity.service';
+import { PasswordPolicyService } from './password-policy.service';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
 import { UsersController } from './users.controller';
@@ -20,6 +21,7 @@ import { UsersController } from './users.controller';
   providers: [
     IdentityService,
     PasswordService,
+    PasswordPolicyService,
     TokenService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

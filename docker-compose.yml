@@ -62,6 +62,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      PASSWORD_BREACH_API: ${PASSWORD_BREACH_API:-false}
     ports:
       - '${API_PORT:-3000}:3000'
     depends_on:
