@@ -13,6 +13,9 @@ import { type AuthUser, CurrentUser, RequirePermissions } from '../../common/aut
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { ReportsService } from './reports.service';
 
+/** UTF-8 byte order mark so Excel shows Nepali text correctly. */
+const BOM = String.fromCharCode(0xfeff);
+
 /** Sends CSV as a download, or returns JSON. */
 function respond<T>(
   res: Response,
@@ -26,7 +29,7 @@ function respond<T>(
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'no-store');
   // UTF-8 byte order mark so Excel shows Nepali text correctly.
-  return `﻿${csv()}`;
+  return `${BOM}${csv()}`;
 }
 
 @Controller('v1/reports')
