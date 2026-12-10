@@ -3,7 +3,6 @@ import { useReducer, useRef, useState, type FormEvent } from 'react';
 import {
   api,
   ApiError,
-  newIdempotencyKey,
   qs,
   type Customer,
   type Location,
@@ -18,11 +17,24 @@ import { Receipt } from '../components/Receipt';
 import { Dialog, Empty, ErrorNote, Field } from '../components/ui';
 import { basketReducer, basketTotals, buildPayment, PAYMENT_LABELS } from '../lib/basket';
 import { formatMoney, parseMoney } from '../lib/money';
+import { useOffline } from '../offline/OfflineContext';
+import { enqueueSale, newSaleId, queuedQuantities, shouldQueue } from '../offline/queue';
+import { provisionalReceipt } from '../offline/receipt';
+import {
+  findByCode,
+  localAvailable,
+  readSnapshot,
+  refreshSnapshot,
+  searchStyles,
+  toVariantSummary,
+} from '../offline/snapshot';
+import type { CatalogSnapshot } from '../offline/db';
 
 const METHODS: PaymentMethod[] = ['cash', 'esewa', 'khalti', 'fonepay', 'card'];
 
 export function Pos() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const offline = useOffline();
   const queryClient = useQueryClient();
   const [items, dispatch] = useReducer(basketReducer, []);
   const [chosenLocationId, setLocationId] = useState('');
@@ -32,9 +44,11 @@ export function Pos() {
   const [reference, setReference] = useState('');
   const [scanError, setScanError] = useState<unknown>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [savedOffline, setSavedOffline] = useState(false);
   const [pickCustomer, setPickCustomer] = useState(false);
-  // One key per basket: a retried "Complete sale" never charges twice.
-  const [saleKey, setSaleKey] = useState(newIdempotencyKey);
+  // One id per basket, made on this device (UUIDv7). It is the Idempotency-Key, so a retried
+  // "Complete sale", or a sale replayed after being saved offline, is never recorded twice.
+  const [saleKey, setSaleKey] = useState(newSaleId);
 
   const locations = useQuery({
     queryKey: ['locations'],
@@ -43,12 +57,49 @@ export function Pos() {
   const defaultStore =
     locations.data?.items.find((l) => l.type === 'store') ?? locations.data?.items[0];
   const locationId = chosenLocationId || defaultStore?.id || '';
+  const locationName = locations.data?.items.find((l) => l.id === locationId)?.name ?? null;
+  const tenantId = user?.tenantId ?? '';
+
+  // The till's catalog and stock, kept on the device for selling without internet.
+  const snapshot = useQuery({
+    queryKey: ['pos-snapshot', tenantId, locationId],
+    enabled: Boolean(tenantId && locationId),
+    queryFn: async (): Promise<CatalogSnapshot | null> => {
+      if (navigator.onLine) {
+        try {
+          return await refreshSnapshot(api, tenantId, locationId);
+        } catch {
+          // Fall back to the copy on the device.
+        }
+      }
+      return (await readSnapshot(tenantId, locationId).catch(() => undefined)) ?? null;
+    },
+    refetchInterval: 5 * 60_000,
+    retry: false,
+  });
+  const pending = useQuery({
+    queryKey: ['pos-pending', tenantId, offline.version],
+    enabled: Boolean(tenantId),
+    queryFn: () => queuedQuantities(tenantId).catch(() => new Map<string, number>()),
+  });
 
   const totals = basketTotals(items);
   const canDiscount = can('sales:discount');
 
+  function addFromDevice(code: string): boolean {
+    const match = snapshot.data ? findByCode(snapshot.data, code) : null;
+    if (!match) return false;
+    addVariant(match.style, toVariantSummary(match));
+    return true;
+  }
+
   async function addByCode(code: string) {
     setScanError(null);
+    if (!navigator.onLine) {
+      if (!addFromDevice(code))
+        setScanError(new Error(`No item with code ${code} on this device.`));
+      return;
+    }
     try {
       const { variant } = await api.get<{ variant: VariantSummary }>(
         `/v1/catalog/lookup/${encodeURIComponent(code)}`,
@@ -60,6 +111,7 @@ export function Pos() {
       });
       addVariant(style, variant);
     } catch (err) {
+      if (shouldQueue(err) && addFromDevice(code)) return;
       setScanError(err);
     }
   }
@@ -89,39 +141,73 @@ export function Pos() {
   const shortCash =
     method === 'cash' && tenderedMinor !== null && tenderedMinor < totals.totalMinor;
 
+  async function saveOnDevice(
+    body: CreateSaleBody,
+  ): Promise<{ receipt: ReceiptData; queued: true }> {
+    if (!user) throw new Error('Sign in again to sell.');
+    const r = provisionalReceipt({
+      saleId: saleKey,
+      shopName: user.tenantSlug,
+      locationName,
+      customerName: customer?.name ?? null,
+      issuedAt: new Date(),
+      lines: items.map((i) => ({
+        sku: i.sku,
+        description: i.label,
+        quantity: i.quantity,
+        unitPriceMinor: i.unitPriceMinor,
+        discountMinor: i.discountMinor,
+      })),
+      payments: body.payments,
+    });
+    await enqueueSale({ id: saleKey, tenantId: user.tenantId, userId: user.id, body, receipt: r });
+    offline.changed();
+    return { receipt: r, queued: true };
+  }
+
   const complete = useMutation({
-    mutationFn: async () => {
-      const { sale } = await api.post<{ sale: Sale }>(
-        '/v1/sales',
-        {
-          locationId,
-          ...(customer ? { customerId: customer.id } : {}),
-          lines: items.map((i) => ({
-            variantId: i.variantId,
-            quantity: i.quantity,
-            unitPriceMinor: i.unitPriceMinor,
-            discountMinor: i.discountMinor,
-          })),
-          payments: [payment],
-        },
-        { idempotencyKey: saleKey },
+    mutationFn: async (): Promise<{ receipt: ReceiptData; queued: boolean }> => {
+      const body: CreateSaleBody = {
+        locationId,
+        ...(customer ? { customerId: customer.id } : {}),
+        lines: items.map((i) => ({
+          variantId: i.variantId,
+          quantity: i.quantity,
+          unitPriceMinor: i.unitPriceMinor,
+          discountMinor: i.discountMinor,
+        })),
+        payments: [payment],
+      };
+      if (!navigator.onLine) return saveOnDevice(body);
+      let sale: Sale;
+      try {
+        ({ sale } = await api.post<{ sale: Sale }>('/v1/sales', body, {
+          idempotencyKey: saleKey,
+        }));
+      } catch (err) {
+        // No connection (or the server is down): keep selling, sync later with the same key.
+        if (shouldQueue(err)) return saveOnDevice(body);
+        throw err;
+      }
+      const { receipt: r } = await api.get<{ receipt: ReceiptData }>(
+        `/v1/sales/${sale.id}/receipt`,
       );
-      return api.get<{ receipt: ReceiptData }>(`/v1/sales/${sale.id}/receipt`);
+      return { receipt: r, queued: false };
     },
-    onSuccess: ({ receipt: r }) => {
+    onSuccess: ({ receipt: r, queued }) => {
       setReceipt(r);
+      setSavedOffline(queued);
       dispatch({ type: 'clear' });
       setCustomer(null);
       setTendered('');
       setReference('');
-      setSaleKey(newIdempotencyKey());
+      setSaleKey(newSaleId());
       void queryClient.invalidateQueries({ queryKey: ['balances'] });
       void queryClient.invalidateQueries({ queryKey: ['sales'] });
     },
     onError: (err) => {
       // A rejected sale changed nothing, so the next attempt may use a fresh key.
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500)
-        setSaleKey(newIdempotencyKey());
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) setSaleKey(newSaleId());
     },
   });
 
@@ -149,7 +235,14 @@ export function Pos() {
         <div className="stack">
           <ScanBox onCode={addByCode} />
           <ErrorNote error={scanError} />
-          <ItemSearch onPick={addVariant} />
+          <ItemSearch onPick={addVariant} snapshot={snapshot.data ?? null} />
+          {snapshot.data && (
+            <p className="muted small" data-testid="device-copy">
+              Items on this device: {snapshot.data.styles.length} styles, updated{' '}
+              {new Date(snapshot.data.fetchedAt).toLocaleTimeString()}
+              {snapshot.data.truncated && ' (large shop: only part of the catalog is saved)'}
+            </p>
+          )}
         </div>
 
         <div className="card stack basket" aria-label="Basket">
@@ -170,6 +263,12 @@ export function Pos() {
                     <div className="muted small">
                       {i.sku} · {formatMoney(i.unitPriceMinor)}
                     </div>
+                    <LowLocalStock
+                      snapshot={snapshot.data ?? null}
+                      variantId={i.variantId}
+                      quantity={i.quantity}
+                      queued={pending.data?.get(i.variantId) ?? 0}
+                    />
                     {canDiscount && (
                       <label className="small discount">
                         Discount Rs{' '}
@@ -291,6 +390,11 @@ export function Pos() {
       <Dialog title="Receipt" open={receipt !== null} onClose={() => setReceipt(null)}>
         {receipt && (
           <div className="stack">
+            {savedOffline && (
+              <p className="notice no-print" role="status">
+                Saved on this device, will sync when the internet is back.
+              </p>
+            )}
             <Receipt receipt={receipt} />
             <div className="row no-print">
               <button type="button" className="btn" onClick={() => window.print()}>
@@ -349,11 +453,26 @@ function ScanBox({ onCode }: { onCode: (code: string) => Promise<void> }) {
   );
 }
 
-function ItemSearch({ onPick }: { onPick: (style: Style, v: Style['variants'][number]) => void }) {
+function ItemSearch({
+  onPick,
+  snapshot,
+}: {
+  onPick: (style: Style, v: Style['variants'][number]) => void;
+  snapshot: CatalogSnapshot | null;
+}) {
   const [q, setQ] = useState('');
   const styles = useQuery({
-    queryKey: ['styles', q],
-    queryFn: () => api.get<{ items: Style[] }>(`/v1/catalog/styles${qs({ q, limit: 20 })}`),
+    queryKey: ['styles', q, navigator.onLine],
+    queryFn: async () => {
+      const local = () => ({ items: snapshot ? searchStyles(snapshot, q) : [] });
+      if (!navigator.onLine) return local();
+      try {
+        return await api.get<{ items: Style[] }>(`/v1/catalog/styles${qs({ q, limit: 20 })}`);
+      } catch (err) {
+        if (shouldQueue(err) && snapshot) return local();
+        throw err;
+      }
+    },
     enabled: q.trim().length >= 2,
   });
   return (
@@ -469,5 +588,30 @@ function CustomerPicker({
         )}
       </div>
     </Dialog>
+  );
+}
+
+type CreateSaleBody = Parameters<typeof enqueueSale>[0]['body'];
+
+/** While offline, warns when the device copy shows less stock than the basket holds. */
+function LowLocalStock({
+  snapshot,
+  variantId,
+  quantity,
+  queued,
+}: {
+  snapshot: CatalogSnapshot | null;
+  variantId: string;
+  quantity: number;
+  queued: number;
+}) {
+  if (!snapshot || navigator.onLine) return null;
+  const available = localAvailable(snapshot, variantId, queued);
+  if (available === null || available >= quantity) return null;
+  return (
+    <div className="small warn-text">
+      This device shows only {Math.max(0, available)} left. The sale is saved and a manager will
+      review it if stock runs short.
+    </div>
   );
 }

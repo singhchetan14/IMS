@@ -2,7 +2,9 @@ import type { Permission } from '@ims/shared';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { type MessageKey, useI18n } from '../lib/i18n';
+import { ConnectionStatus } from './ConnectionStatus';
 import { LanguageSwitch } from './LanguageSwitch';
+import { okToSignOut } from '../offline/signOutGuard';
 
 interface NavItem {
   to: string;
@@ -24,6 +26,7 @@ const NAV: NavItem[] = [
   { to: '/transfers', label: 'nav.transfers', icon: '⇄', permission: 'transfers:manage' },
   { to: '/reports', label: 'nav.reports', icon: '▥', permission: 'reports:read' },
   { to: '/labels', label: 'nav.labels', icon: '▮', permission: 'catalog:read' },
+  { to: '/users', label: 'nav.users', icon: '☻', permission: 'users:read' },
   { to: '/locations', label: 'nav.locations', icon: '⌖', permission: 'locations:read' },
   { to: '/audit', label: 'nav.audit', icon: '✓', permission: 'audit:read' },
 ];
@@ -68,6 +71,7 @@ export function Layout() {
             type="button"
             className="btn ghost"
             onClick={async () => {
+              if (!(await okToSignOut(user))) return;
               await signOut();
               navigate('/signin');
             }}
@@ -77,6 +81,7 @@ export function Layout() {
         </div>
       </aside>
       <main id="main" className="main" tabIndex={-1}>
+        <ConnectionStatus />
         <Outlet />
       </main>
     </div>

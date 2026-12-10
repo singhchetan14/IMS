@@ -14,6 +14,7 @@ import { formatMoney } from '../lib/money';
 import { describeDraftOrders } from './reorderShared';
 import { reasonLabel } from './stockShared';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { okToSignOut } from '../offline/signOutGuard';
 
 function itemLabel(v: VariantSummary | null): string {
   if (!v) return 'Item';
@@ -46,6 +47,7 @@ export function Home() {
           type="button"
           className="btn ghost mobile-only"
           onClick={async () => {
+            if (!(await okToSignOut(user))) return;
             await signOut();
             navigate('/signin');
           }}

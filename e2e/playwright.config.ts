@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const apiPort = process.env.E2E_API_PORT ?? '3401';
-const webPort = 4173;
+const webPort = Number(process.env.E2E_WEB_PORT ?? 4173);
 
 /**
  * End-to-end tests run the production builds: the API (node dist/main.js) on a fresh,
@@ -34,7 +34,10 @@ export default defineConfig({
     {
       command: 'node scripts/start-api.mjs',
       url: `http://localhost:${apiPort}/health/ready`,
-      env: { E2E_API_PORT: apiPort },
+      env: {
+        E2E_API_PORT: apiPort,
+        E2E_DATABASE_NAME: process.env.E2E_DATABASE_NAME ?? 'ims_e2e',
+      },
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'pipe',
