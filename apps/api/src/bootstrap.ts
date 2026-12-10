@@ -15,7 +15,15 @@ export async function createApp(env: Env): Promise<INestApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), {
     bufferLogs: true,
   });
-  app.useLogger(app.get(Logger));
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+  if (env.NODE_ENV === 'production' && !env.COOKIE_SECURE) {
+    logger.warn(
+      'COOKIE_SECURE is off in production: sign-in cookies travel over plain HTTP. ' +
+        'Use this only on a trusted shop LAN; set SITE_ADDRESS to a domain for HTTPS.',
+      'Bootstrap',
+    );
+  }
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
   app.use(helmet());

@@ -5,9 +5,9 @@
 # Run migrations:     docker run ims-api node dist/db/migrate.js
 # Demo data:          docker run -e SEED_OWNER_PASSWORD=... ims-api node dist/db/seed.js
 
-ARG NODE_VERSION=24
+# Base images are pinned by digest (SEC-14); Dependabot proposes updates weekly.
 
-FROM node:${NODE_VERSION}-alpine AS base
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable
 WORKDIR /repo
@@ -28,13 +28,15 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter @ims/api deploy --prod --legacy /out \
  && rm -rf /out/src /out/*.ts /out/tsconfig*.json /out/nest-cli.json
 
-FROM node:${NODE_VERSION}-alpine AS runtime
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runtime
 ENV NODE_ENV=production PORT=3000
-RUN apk add --no-cache tini
+RUN apk add --no-cache tini \
+ && mkdir -p /var/lib/ims/audit-anchors \
+ && chown node:node /var/lib/ims/audit-anchors
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
-# Run as the unprivileged node user. The app writes nothing to disk, so the container
-# can run with a read-only root filesystem.
+# Run as the unprivileged node user. The app writes only audit anchors, to a mounted volume
+# (AUDIT_ANCHOR_DIR), so the container can run with a read-only root filesystem.
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \

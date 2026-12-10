@@ -78,3 +78,21 @@ export const stockCountLines = counts.table(
     uniqueIndex('stock_count_lines_count_variant_key').on(t.tenantId, t.countId, t.variantId),
   ],
 );
+
+/**
+ * Scans already applied to a count, by Idempotency-Key, so a retried "add" scan (for example
+ * after a dropped Wi-Fi connection) is not counted twice (SEC-16).
+ */
+export const countScans = counts.table(
+  'count_scans',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    countId: uuid('count_id').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    variantId: uuid('variant_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('count_scans_key').on(t.tenantId, t.countId, t.idempotencyKey)],
+);

@@ -50,6 +50,8 @@ export const users = identity.table(
     failedLogins: integer('failed_logins').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true, mode: 'date' }),
+    /** Set when the user opened an email-verification link (or was added by an owner). */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true, mode: 'date' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -121,4 +123,27 @@ export const mfaRecoveryCodes = identity.table(
     createdAt: createdAt(),
   },
   (t) => [index('mfa_recovery_codes_user_idx').on(t.tenantId, t.userId)],
+);
+
+/**
+ * Single-use email-verification links (EMAIL_VERIFICATION=on). The link carries
+ * `<tenantId>.<secret>`; only the SHA-256 hash of the secret is stored. Valid for 24 hours.
+ */
+export const emailVerificationTokens = identity.table(
+  'email_verification_tokens',
+  {
+    id: id(),
+    tenantId: tenantId().references(() => tenants.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true, mode: 'date' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('email_verification_tokens_hash_key').on(t.tenantId, t.tokenHash),
+    index('email_verification_tokens_user_idx').on(t.tenantId, t.userId),
+  ],
 );

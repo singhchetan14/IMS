@@ -80,7 +80,11 @@ export class CountsController {
     return { count: await this.counts.start(user, id, meta) };
   }
 
-  /** One scan or typed quantity. `mode: add` adds to the count so far; `set` replaces it. */
+  /**
+   * One scan or typed quantity. `mode: add` adds to the count so far; `set` replaces it.
+   * Send an Idempotency-Key per scan so a retried request is not counted twice; a replay
+   * answers with the line unchanged and `Idempotent-Replayed: true`.
+   */
   @Post(':id/lines')
   @HttpCode(200)
   @RequirePermissions('counts:count')
@@ -88,8 +92,13 @@ export class CountsController {
     @CurrentUser() user: AuthUser,
     @Param('id', uuid) id: string,
     @Body(new ZodValidationPipe(countLineInputSchema)) body: CountLineInput,
+    @Headers('idempotency-key') rawKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.counts.recordLine(user, id, body);
+    const key = rawKey === undefined ? undefined : requireIdempotencyKey(rawKey);
+    const { line, replayed } = await this.counts.recordLine(user, id, body, key);
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return { line };
   }
 
   @Post(':id/submit')

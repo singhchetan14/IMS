@@ -17,6 +17,7 @@ import type { AuthUser, RequestMeta } from '../../common/auth-context';
 import { AppError, conflict, forbidden, notFound, unauthenticated } from '../../common/errors';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService } from '../audit';
+import { EmailVerificationService } from './email-verification.service';
 import { refreshTokens, tenants, userSecurity, users } from './identity.schema';
 import { PasswordPolicyService } from './password-policy.service';
 import { PasswordService } from './password.service';
@@ -57,6 +58,7 @@ export class IdentityService {
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
     private readonly sessions: SessionStateService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   /** Creates a tenant and its owner inside the caller's tenant-scoped transaction. */
@@ -113,6 +115,10 @@ export class IdentityService {
         await this.registerFailure(tx, user, meta, 'auth.login_failed');
         return { ok: false as const };
       }
+      // Told only after the right password, so it reveals nothing about who has an account.
+      if (this.emailVerification.required && !user.emailVerifiedAt) {
+        return { ok: false as const, unverified: true as const };
+      }
 
       const state = await this.sessions.loadInTx(tx, user.id);
       if (state.mfaEnabled) {
@@ -130,7 +136,16 @@ export class IdentityService {
       return { ok: true as const, mfa: false as const, session };
     });
 
-    if (!outcome.ok) throw unauthenticated('Email or password is incorrect');
+    if (!outcome.ok) {
+      if ('unverified' in outcome) {
+        throw new AppError(
+          'EMAIL_NOT_VERIFIED',
+          'Confirm your email address first: open the link we emailed you, or ask for a new one.',
+          403,
+        );
+      }
+      throw unauthenticated('Email or password is incorrect');
+    }
     if (outcome.mfa) {
       return {
         kind: 'mfa',
@@ -591,6 +606,8 @@ export class IdentityService {
           passwordHash,
           roles: input.roles,
           locationIds: input.locationIds ?? null,
+          // The owner who adds a colleague vouches for the address.
+          emailVerifiedAt: new Date(),
         })
         .returning();
       if (!created) throw new AppError('INTERNAL', 'User was not created', 500);

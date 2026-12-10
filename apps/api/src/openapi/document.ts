@@ -50,9 +50,11 @@ function operation(route: RouteDoc): JsonSchema {
     parameters.push({
       name: 'Idempotency-Key',
       in: 'header',
-      required: true,
+      required: route.idempotent === true,
       description:
-        'Unique per logical request (8–100 printable characters). A retry with the same key and body returns the first result.',
+        route.idempotent === true
+          ? 'Unique per logical request (8–100 printable characters). A retry with the same key and body returns the first result.'
+          : 'Optional but recommended: unique per logical request (8–100 printable characters). A retry with the same key and body changes nothing and returns the current result.',
       schema: { type: 'string', minLength: 8, maxLength: 100 },
     });
   }

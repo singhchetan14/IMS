@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ROLES, type Role } from '@ims/shared';
@@ -42,12 +42,66 @@ export interface IssuedRefreshToken {
   expiresAt: Date;
 }
 
+interface SigningKey {
+  kid: string;
+  secret: string;
+}
+
+/**
+ * The key id names a signing secret without revealing it: an HMAC of a fixed label under the
+ * secret, so it is stable across restarts and processes.
+ */
+export function keyId(secret: string): string {
+  return createHmac('sha256', secret).update('ims-jwt-kid-v1').digest('base64url').slice(0, 16);
+}
+
 @Injectable()
 export class TokenService {
+  /** keys[0] signs; every key verifies, so tokens signed before a rotation stay valid. */
+  private readonly keys: SigningKey[];
+
   constructor(
     private readonly jwt: JwtService,
     @Inject(ENV) private readonly env: Env,
-  ) {}
+  ) {
+    this.keys = [env.JWT_SECRET, ...env.JWT_PREVIOUS_SECRETS].map((secret) => ({
+      kid: keyId(secret),
+      secret,
+    }));
+  }
+
+  private get signingKey(): SigningKey {
+    return this.keys[0]!;
+  }
+
+  /**
+   * Verifies with the key the token's `kid` names; a token without `kid` (signed before key ids
+   * existed) is tried against every key. Throws when no key accepts it.
+   */
+  private async verifyWithKeys(
+    token: string,
+    options: { issuer: string; audience: string },
+  ): Promise<unknown> {
+    const decoded: unknown = this.jwt.decode(token, { complete: true });
+    const kid =
+      decoded && typeof decoded === 'object' && 'header' in decoded
+        ? (decoded as { header?: { kid?: unknown } }).header?.kid
+        : undefined;
+    const candidates = typeof kid === 'string' ? this.keys.filter((k) => k.kid === kid) : this.keys;
+    let lastError: unknown = new Error('Unknown signing key');
+    for (const key of candidates) {
+      try {
+        return await this.jwt.verifyAsync(token, {
+          ...options,
+          secret: key.secret,
+          algorithms: ['HS256'],
+        });
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError;
+  }
 
   signAccess(user: AuthUser): Promise<string> {
     return this.jwt.signAsync(
@@ -65,6 +119,8 @@ export class TokenService {
         issuer: 'ims',
         audience: 'ims-api',
         algorithm: 'HS256',
+        secret: this.signingKey.secret,
+        keyid: this.signingKey.kid,
       },
     );
   }
@@ -72,11 +128,7 @@ export class TokenService {
   async verifyAccess(token: string): Promise<AuthUser | null> {
     if (!token) return null;
     try {
-      const payload: unknown = await this.jwt.verifyAsync(token, {
-        issuer: 'ims',
-        audience: 'ims-api',
-        algorithms: ['HS256'],
-      });
+      const payload = await this.verifyWithKeys(token, { issuer: 'ims', audience: 'ims-api' });
       const claims = accessClaims.parse(payload);
       return {
         id: claims.sub,
@@ -105,6 +157,8 @@ export class TokenService {
         issuer: 'ims',
         audience: 'ims-mfa',
         algorithm: 'HS256',
+        secret: this.signingKey.secret,
+        keyid: this.signingKey.kid,
       },
     );
   }
@@ -112,11 +166,7 @@ export class TokenService {
   async verifyMfaChallenge(token: string): Promise<MfaChallenge | null> {
     if (!token) return null;
     try {
-      const payload: unknown = await this.jwt.verifyAsync(token, {
-        issuer: 'ims',
-        audience: 'ims-mfa',
-        algorithms: ['HS256'],
-      });
+      const payload = await this.verifyWithKeys(token, { issuer: 'ims', audience: 'ims-mfa' });
       const c = mfaChallengeClaims.parse(payload);
       return { userId: c.sub, tenantId: c.tid, tenantSlug: c.tsl };
     } catch {

@@ -80,6 +80,16 @@ export interface AuditVerification {
   valid: boolean;
   checked: number;
   brokenAtSeq?: number;
+  /** Check against the signed anchors kept outside the database (off when not configured). */
+  anchors?: {
+    status: 'off' | 'none' | 'ok' | 'mismatch' | 'invalid';
+    checked: number;
+    latestSeq?: number;
+    latestAt?: string;
+    mismatchAtSeq?: number;
+    invalid?: number;
+    superseded?: number;
+  };
 }
 
 export type { SessionUser };

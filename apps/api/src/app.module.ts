@@ -13,6 +13,7 @@ import { CatalogImportModule } from './modules/catalog-import';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity';
 import { InventoryModule } from './modules/inventory';
+import { MailModule } from './modules/mail';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { PlatformModule } from './modules/platform';
 import { PurchasingModule } from './modules/purchasing';
@@ -82,6 +83,7 @@ export class AppModule implements NestModule {
         DatabaseModule,
         PlatformModule,
         AuditModule,
+        MailModule,
         IdentityModule,
         CatalogModule,
         CatalogImportModule,

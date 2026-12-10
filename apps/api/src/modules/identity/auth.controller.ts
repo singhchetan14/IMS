@@ -6,6 +6,10 @@ import {
   loginSchema,
   type LoginInput,
   type MfaStatus,
+  resendVerificationSchema,
+  type ResendVerificationInput,
+  verifyEmailSchema,
+  type VerifyEmailInput,
   type SessionUser,
 } from '@ims/shared';
 import type { CookieOptions, Response } from 'express';
@@ -22,6 +26,7 @@ import { unauthenticated } from '../../common/errors';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { ENV, type Env } from '../../config/env';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from './auth.guard';
+import { EmailVerificationService } from './email-verification.service';
 import { IdentityService, type Session } from './identity.service';
 import { MFA_CHALLENGE_TTL_SECONDS } from './token.service';
 
@@ -37,8 +42,35 @@ export const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 export class AuthController {
   constructor(
     private readonly identity: IdentityService,
+    private readonly emailVerification: EmailVerificationService,
     @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /** Opens an email-verification link (EMAIL_VERIFICATION=on). Then the owner signs in. */
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post('email/verify')
+  @HttpCode(200)
+  async verifyEmail(
+    @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailInput,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ verified: true; tenantSlug: string }> {
+    const { tenantSlug } = await this.emailVerification.verify(body.token, meta);
+    return { verified: true, tenantSlug };
+  }
+
+  /** Sends a new verification link. Always 202, whether or not the account exists. */
+  @Public()
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Post('email/resend')
+  @HttpCode(202)
+  async resendVerification(
+    @Body(new ZodValidationPipe(resendVerificationSchema)) body: ResendVerificationInput,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ accepted: true }> {
+    await this.emailVerification.resend(body.tenantSlug, body.email, meta);
+    return { accepted: true };
+  }
 
   @Public()
   @Throttle(AUTH_LIMIT)

@@ -16,7 +16,7 @@ x-db-env: &db-env
 
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ims}
@@ -58,15 +58,29 @@ services:
       PORT: '3000'
       DATABASE_URL: postgres://ims_app:${APP_DATABASE_PASSWORD}@db:5432/${POSTGRES_DB:-ims}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_PREVIOUS_SECRETS: ${JWT_PREVIOUS_SECRETS:-}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
       MFA_ENFORCEMENT: ${MFA_ENFORCEMENT:-warn}
       AUTH_REVOCATION_CACHE_MS: ${AUTH_REVOCATION_CACHE_MS:-30000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Empty = derived from SITE_ADDRESS: secure for a domain (HTTPS), off for :8080 on a LAN.
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PASSWORD_BREACH_API: ${PASSWORD_BREACH_API:-false}
       OUTBOX_RELAY_ENABLED: ${OUTBOX_RELAY_ENABLED:-true}
+      # Audit anchors go to their own volume; back it up off the server or point it at
+      # write-once storage (docs/runbooks/rotate-secrets.md).
+      AUDIT_ANCHOR_DIR: /var/lib/ims/audit-anchors
+      AUDIT_ANCHOR_KEY: ${AUDIT_ANCHOR_KEY:-}
+      EMAIL_VERIFICATION: ${EMAIL_VERIFICATION:-off}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-console}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-IMS <no-reply@localhost>}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
+    volumes:
+      - audit-anchors:/var/lib/ims/audit-anchors
     # Reached through the web (Caddy) service. Published on the host's loopback only,
     # for diagnostics such as: curl http://127.0.0.1:3000/health/ready
     ports:
@@ -106,7 +120,7 @@ services:
   # Copy that folder off the server too (USB drive, NAS, S3-compatible storage):
   # a backup on the same disk does not survive a disk failure.
   backup:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     restart: unless-stopped
     environment:
       <<: *db-env
@@ -124,3 +138,4 @@ volumes:
   db-data:
   caddy-data:
   caddy-config:
+  audit-anchors:
