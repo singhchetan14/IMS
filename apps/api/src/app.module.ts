@@ -14,6 +14,7 @@ import { IdentityModule } from './modules/identity';
 import { InventoryModule } from './modules/inventory';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { PlatformModule } from './modules/platform';
+import { SalesModule } from './modules/sales';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -62,6 +63,7 @@ export class AppModule implements NestModule {
         CatalogModule,
         InventoryModule,
         OnboardingModule,
+        SalesModule,
         HealthModule,
       ],
       providers: [

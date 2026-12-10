@@ -15,6 +15,20 @@
       "when": 1796928299207,
       "tag": "0001_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796929591909,
+      "tag": "0002_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796929609738,
+      "tag": "0003_sales_security",
+      "breakpoints": true
     }
   ]
 }
