@@ -1,6 +1,7 @@
 import type { CreateStyleInput } from '@ims/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { api, qs, type Style } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Dialog, Empty, ErrorNote, Field, Loading } from '../components/ui';
@@ -26,9 +27,14 @@ export function Products() {
       <header className="page-head">
         <h1>{t('page.products')}</h1>
         {can('catalog:write') && (
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
-            Add product
-          </button>
+          <div className="row">
+            <Link className="btn" to="/products/import">
+              Import
+            </Link>
+            <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+              Add product
+            </button>
+          </div>
         )}
       </header>
       <div className="field">
