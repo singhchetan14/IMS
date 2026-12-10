@@ -15,6 +15,8 @@ import { Dialog, Empty, ErrorNote, Loading } from '../components/ui';
 import { PAYMENT_LABELS } from '../lib/basket';
 import { formatMoney } from '../lib/money';
 import { returnDifference, type ExchangeItem, type ReturnPick } from './salesShared';
+import { dateTimeBoth } from '../lib/dates';
+import { useI18n } from '../lib/i18n';
 
 const STATUS_LABEL: Record<Sale['status'], string> = {
   completed: 'Completed',
@@ -23,6 +25,7 @@ const STATUS_LABEL: Record<Sale['status'], string> = {
 };
 
 export function Sales() {
+  const { lang } = useI18n();
   const { can } = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const sales = useQuery({
@@ -44,7 +47,7 @@ export function Sales() {
             <li key={s.id}>
               <span>
                 <strong>{s.number}</strong>{' '}
-                <span className="muted small">{new Date(s.createdAt).toLocaleString('en-NP')}</span>
+                <span className="muted small">{dateTimeBoth(s.createdAt, lang)}</span>
               </span>
               <span className="row">
                 {s.status !== 'completed' && (

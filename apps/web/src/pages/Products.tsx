@@ -5,13 +5,17 @@ import { api, qs, type Style } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Dialog, Empty, ErrorNote, Field, Loading } from '../components/ui';
 import { formatMoney, parseMoney } from '../lib/money';
+import { useI18n } from '../lib/i18n';
 import { DEFAULT_SHOE_SIZES, splitList, variantsFromForm } from '../lib/sizeGrid';
+import { ProductEdit } from './ProductEdit';
 
 export function Products() {
   const { can } = useAuth();
   const [q, setQ] = useState('');
   const query = useDeferredValue(q.trim());
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const { t } = useI18n();
   const styles = useQuery({
     queryKey: ['styles', query],
     queryFn: () => api.get<{ items: Style[] }>(`/v1/catalog/styles${qs({ q: query, limit: 100 })}`),
@@ -20,7 +24,7 @@ export function Products() {
   return (
     <section>
       <header className="page-head">
-        <h1>Products</h1>
+        <h1>{t('page.products')}</h1>
         {can('catalog:write') && (
           <button type="button" className="btn primary" onClick={() => setAdding(true)}>
             Add product
@@ -45,21 +49,34 @@ export function Products() {
       ) : styles.data?.items.length ? (
         <ul className="product-list">
           {styles.data.items.map((s) => (
-            <li key={s.id} className="card">
+            <li key={s.id} className={`card${s.active ? '' : ' archived'}`}>
               <div className="row between">
                 <div>
                   <strong>{s.name}</strong>
+                  {!s.active && <span className="badge">Archived</span>}
                   <div className="muted small">
                     {s.code}
                     {s.brand ? ` · ${s.brand}` : ''}
                     {s.category ? ` · ${s.category}` : ''}
                   </div>
                 </div>
-                <span className="price">{formatMoney(s.priceMinor, s.currency)}</span>
+                <div className="row">
+                  <span className="price">{formatMoney(s.priceMinor, s.currency)}</span>
+                  {can('catalog:write') && (
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => setEditing(s.id)}
+                      aria-label={`Edit ${s.name}`}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="chips" aria-label="Variants">
                 {s.variants.map((v) => (
-                  <span key={v.id} className="chip" title={v.sku}>
+                  <span key={v.id} className={`chip${v.active ? '' : ' strike'}`} title={v.sku}>
                     {v.color} {v.size}
                     {v.width ? ` ${v.width}` : ''}
                   </span>
@@ -75,6 +92,9 @@ export function Products() {
       )}
       <Dialog title="Add product" open={adding} onClose={() => setAdding(false)}>
         <AddProductForm onDone={() => setAdding(false)} />
+      </Dialog>
+      <Dialog title="Edit product" open={editing !== null} onClose={() => setEditing(null)}>
+        {editing && <ProductEdit styleId={editing} onDone={() => setEditing(null)} />}
       </Dialog>
     </section>
   );

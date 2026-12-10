@@ -7,6 +7,8 @@ import { Loading } from './components/ui';
 import { Audit } from './pages/Audit';
 import { Customers } from './pages/Customers';
 import { Home } from './pages/Home';
+import { Labels } from './pages/Labels';
+import { Reports } from './pages/Reports';
 import { Locations } from './pages/Locations';
 import { Pos } from './pages/Pos';
 import { Products } from './pages/Products';
@@ -112,6 +114,22 @@ export function App() {
           element={
             <RequirePermission permission="purchasing:read">
               <Purchasing />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="reports"
+          element={
+            <RequirePermission permission="reports:read">
+              <Reports />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="labels"
+          element={
+            <RequirePermission permission="catalog:read">
+              <Labels />
             </RequirePermission>
           }
         />

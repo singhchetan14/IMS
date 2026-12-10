@@ -1,8 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, type AuditEvent, type AuditVerification } from '../api';
 import { Empty, ErrorNote, Loading } from '../components/ui';
+import { dateTimeBoth } from '../lib/dates';
+import { useI18n } from '../lib/i18n';
 
 export function Audit() {
+  const { lang } = useI18n();
   const events = useQuery({
     queryKey: ['audit'],
     queryFn: () => api.get<{ items: AuditEvent[] }>('/v1/audit/events?limit=200'),
@@ -46,7 +49,7 @@ export function Audit() {
                 <span className="muted small"> · {e.entityType}</span>
               </span>
               <time className="muted small" dateTime={e.createdAt}>
-                {new Date(e.createdAt).toLocaleString()}
+                {dateTimeBoth(e.createdAt, lang)}
               </time>
             </li>
           ))}
