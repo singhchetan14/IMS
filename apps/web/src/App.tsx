@@ -11,6 +11,7 @@ import { Labels } from './pages/Labels';
 import { Reports } from './pages/Reports';
 import { Locations } from './pages/Locations';
 import { Pos } from './pages/Pos';
+import { Import } from './pages/Import';
 import { Products } from './pages/Products';
 import { Sales } from './pages/Sales';
 import { Purchasing } from './pages/Purchasing';
@@ -72,6 +73,14 @@ export function App() {
         }
       >
         <Route index element={<Home />} />
+        <Route
+          path="products/import"
+          element={
+            <RequirePermission permission="catalog:write">
+              <Import />
+            </RequirePermission>
+          }
+        />
         <Route
           path="products"
           element={

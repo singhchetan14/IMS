@@ -5,36 +5,41 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { and, asc, inArray, isNull } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { ENV, type Env } from '../../config/env';
 import { DatabaseService } from '../../db/database.service';
 import { EVENT_PUBLISHER, type EventPublisher, type OutboxMessage } from './event-publisher';
-import { outboxEvents } from './platform.schema';
-
-/** A tenant stays on the relay's list this long after its last event was written. */
-const DIRTY_GRACE_MS = 30_000;
 
 export interface RelayRunResult {
   published: number;
-  failedTenants: string[];
+  /** True when a batch failed to publish; it stays unpublished and is retried next run. */
+  failed: boolean;
+}
+
+interface ClaimedRow extends Record<string, unknown> {
+  id: string;
+  tenant_id: string;
+  seq: string | number;
+  topic: string;
+  aggregate_type: string;
+  aggregate_id: string;
+  payload: unknown;
+  created_at: Date | string;
 }
 
 /**
- * Publishes outbox events to the event bus, at least once and in order per tenant.
+ * Publishes outbox events of every tenant to the event bus, at least once and in seq order.
  *
- * Each batch is claimed with FOR UPDATE SKIP LOCKED, published in seq order, then marked
- * published in the same transaction. If publishing fails the transaction rolls back, so the
- * whole batch is retried on the next run; events already handed to the bus may then be
- * delivered twice, which consumers handle by de-duplicating on the event id.
- *
- * Row-level security means the app role only sees one tenant's outbox at a time, so for
- * now the relay works through the tenants this process has written events for. A
- * cross-tenant relay role is proposed in docs/proposals/outbox-relay.sql.
+ * Each batch is claimed through platform.claim_outbox_batch (a SECURITY DEFINER function owned
+ * by the NOLOGIN ims_relay role, see migration 0010), published in seq order, then marked with
+ * platform.mark_outbox_published, all in one transaction. The claim takes an advisory lock, so
+ * only one relay publishes at a time and order per aggregate is kept. If publishing fails the
+ * transaction rolls back and the batch is retried next run; events already handed to the bus
+ * may then be delivered twice, which consumers handle by de-duplicating on the event id.
  */
 @Injectable()
 export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(OutboxRelay.name);
-  private readonly dirty = new Map<string, number>();
   private timer: NodeJS.Timeout | undefined;
   private inFlight: Promise<unknown> | undefined;
 
@@ -68,74 +73,47 @@ export class OutboxRelay implements OnApplicationBootstrap, OnModuleDestroy {
     await this.inFlight;
   }
 
-  /** Called by OutboxService whenever a tenant writes an event. */
-  markDirty(tenantId: string): void {
-    this.dirty.set(tenantId, Date.now());
-  }
-
-  /** One pass over every tenant with recent events. */
-  async runOnce(): Promise<RelayRunResult> {
-    const started = Date.now();
+  /** Publishes batches until the outbox is empty, another relay holds the lock, or a batch fails. */
+  async runOnce(maxBatches = 50): Promise<RelayRunResult> {
     let published = 0;
-    const failedTenants: string[] = [];
-    for (const [tenantId, markedAt] of [...this.dirty]) {
+    for (let i = 0; i < maxBatches; i++) {
+      let batch: number;
       try {
-        let batch: number;
-        do {
-          batch = await this.relayTenant(tenantId);
-          published += batch;
-        } while (batch === this.env.OUTBOX_RELAY_BATCH_SIZE);
-        if (markedAt < started - DIRTY_GRACE_MS && this.dirty.get(tenantId) === markedAt) {
-          this.dirty.delete(tenantId);
-        }
+        batch = await this.relayBatch();
       } catch (err) {
-        failedTenants.push(tenantId);
-        this.logger.warn({ err, tenantId }, 'Outbox relay failed for tenant; will retry');
+        this.logger.warn({ err }, 'Outbox relay batch failed; will retry');
+        return { published, failed: true };
       }
+      published += batch;
+      if (batch < this.env.OUTBOX_RELAY_BATCH_SIZE) break;
     }
-    return { published, failedTenants };
+    return { published, failed: false };
   }
 
-  /** Publishes one batch of a tenant's unpublished events. Returns how many were published. */
-  async relayTenant(
-    tenantId: string,
-    batchSize = this.env.OUTBOX_RELAY_BATCH_SIZE,
-  ): Promise<number> {
-    return this.db.withTenant(tenantId, async (tx) => {
-      const rows = await tx
-        .select()
-        .from(outboxEvents)
-        .where(isNull(outboxEvents.publishedAt))
-        .orderBy(asc(outboxEvents.seq))
-        .limit(batchSize)
-        .for('update', { skipLocked: true });
+  /** Claims, publishes and marks one batch in one transaction. Returns how many were published. */
+  async relayBatch(batchSize = this.env.OUTBOX_RELAY_BATCH_SIZE): Promise<number> {
+    return this.db.withoutTenant(async (tx) => {
+      const claimed = await tx.execute<ClaimedRow>(
+        sql`select * from platform.claim_outbox_batch(${batchSize})`,
+      );
+      const rows = claimed.rows;
       if (rows.length === 0) return 0;
-
       for (const row of rows) {
         const message: OutboxMessage = {
           id: row.id,
-          tenantId: row.tenantId,
-          seq: row.seq,
+          tenantId: row.tenant_id,
+          seq: Number(row.seq),
           topic: row.topic,
-          aggregateType: row.aggregateType,
-          aggregateId: row.aggregateId,
+          aggregateType: row.aggregate_type,
+          aggregateId: row.aggregate_id,
           payload: row.payload,
-          createdAt: row.createdAt,
+          createdAt: new Date(row.created_at),
         };
         await this.publisher.publish(message);
       }
-      await tx
-        .update(outboxEvents)
-        .set({ publishedAt: new Date() })
-        .where(
-          and(
-            inArray(
-              outboxEvents.id,
-              rows.map((r) => r.id),
-            ),
-            isNull(outboxEvents.publishedAt),
-          ),
-        );
+      // UUIDs come from the database, so a Postgres array literal is safe here.
+      const ids = `{${rows.map((r) => r.id).join(',')}}`;
+      await tx.execute(sql`select platform.mark_outbox_published(${ids}::uuid[])`);
       return rows.length;
     });
   }

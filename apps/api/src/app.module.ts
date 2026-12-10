@@ -9,6 +9,7 @@ import { ENV, type Env } from './config/env';
 import { DatabaseModule } from './db/database.module';
 import { AuditModule } from './modules/audit';
 import { CatalogModule } from './modules/catalog';
+import { CatalogImportModule } from './modules/catalog-import';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity';
 import { InventoryModule } from './modules/inventory';
@@ -68,6 +69,7 @@ export class AppModule implements NestModule {
         AuditModule,
         IdentityModule,
         CatalogModule,
+        CatalogImportModule,
         InventoryModule,
         OnboardingModule,
         PurchasingModule,

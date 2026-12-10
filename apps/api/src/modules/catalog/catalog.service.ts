@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   type AddVariantsInput,
   type CreateStyleInput,
+  type ImportRow,
   inStoreEan13,
   type UpdateStyleInput,
   type UpdateVariantInput,
@@ -77,6 +78,24 @@ export interface VariantSummary {
   width: string | null;
   barcode: string | null;
   active: boolean;
+}
+
+export interface ImportLookup {
+  /** Existing styles by code. */
+  styles: Map<string, { id: string; name: string; active: boolean }>;
+  /** Existing variants by SKU. */
+  variants: Map<string, { id: string; styleId: string; barcode: string | null; active: boolean }>;
+  /** Barcodes already used, with the SKU that holds each. */
+  barcodes: Map<string, string>;
+}
+
+export interface CatalogImportResult {
+  stylesCreated: number;
+  stylesUpdated: number;
+  variantsCreated: number;
+  variantsExisting: number;
+  /** Every row's variant id by SKU, for opening stock. */
+  variantIdBySku: Map<string, string>;
 }
 
 @Injectable()
@@ -499,6 +518,194 @@ export class CatalogService {
       .innerJoin(styles, eq(styles.id, variants.styleId))
       .where(where);
   }
+
+  /** Public API for imports: which styles, SKUs and barcodes already exist. */
+  async importLookupInTx(
+    tx: Tx,
+    codes: string[],
+    skus: string[],
+    barcodes: string[],
+  ): Promise<ImportLookup> {
+    const result: ImportLookup = { styles: new Map(), variants: new Map(), barcodes: new Map() };
+    for (const chunk of chunks(codes, 1000)) {
+      const rows = await tx
+        .select({ id: styles.id, code: styles.code, name: styles.name, active: styles.active })
+        .from(styles)
+        .where(inArray(styles.code, chunk));
+      for (const r of rows) result.styles.set(r.code, r);
+    }
+    for (const chunk of chunks(skus, 1000)) {
+      const rows = await tx
+        .select({
+          id: variants.id,
+          sku: variants.sku,
+          styleId: variants.styleId,
+          barcode: variants.barcode,
+          active: variants.active,
+        })
+        .from(variants)
+        .where(inArray(variants.sku, chunk));
+      for (const r of rows) result.variants.set(r.sku, r);
+    }
+    for (const chunk of chunks(barcodes, 1000)) {
+      const rows = await tx
+        .select({ sku: variants.sku, barcode: variants.barcode })
+        .from(variants)
+        .where(inArray(variants.barcode, chunk));
+      for (const r of rows) if (r.barcode) result.barcodes.set(r.barcode, r.sku);
+    }
+    return result;
+  }
+
+  /**
+   * Public API for imports: creates missing styles and sizes and (optionally) updates the
+   * details of existing styles, inside the caller's transaction. Never deletes or archives.
+   * Records one summary audit event and one outbox event for the whole import.
+   */
+  async importInTx(
+    tx: Tx,
+    auth: Pick<AuthUser, 'id' | 'tenantId'>,
+    rows: ImportRow[],
+    opts: { updateExisting: boolean; currency?: string },
+    meta: RequestMeta,
+  ): Promise<CatalogImportResult> {
+    const lookup = await this.importLookupInTx(
+      tx,
+      [...new Set(rows.map((r) => r.styleCode))],
+      rows.map((r) => r.sku),
+      rows.flatMap((r) => (r.barcode ? [r.barcode] : [])),
+    );
+    const problems: { line: number; message: string }[] = [];
+    for (const r of rows) {
+      const style = lookup.styles.get(r.styleCode);
+      if (style && !style.active) {
+        problems.push({ line: r.line, message: `Style ${r.styleCode} is archived` });
+      }
+      const existing = lookup.variants.get(r.sku);
+      if (existing && style && existing.styleId !== style.id) {
+        problems.push({ line: r.line, message: `SKU ${r.sku} belongs to another style` });
+      }
+      if (existing && !existing.active) {
+        problems.push({ line: r.line, message: `Size ${r.sku} is archived` });
+      }
+      const holder = r.barcode ? lookup.barcodes.get(r.barcode) : undefined;
+      if (holder && holder !== r.sku) {
+        problems.push({
+          line: r.line,
+          message: `Barcode ${r.barcode} is already used by ${holder}`,
+        });
+      }
+    }
+    if (problems.length) {
+      throw conflict('Some rows clash with products that already exist', problems.slice(0, 100));
+    }
+
+    // One entry per style: the first row of each style carries its details.
+    const byStyle = new Map<string, ImportRow[]>();
+    for (const r of rows) byStyle.set(r.styleCode, [...(byStyle.get(r.styleCode) ?? []), r]);
+
+    let stylesCreated = 0;
+    let stylesUpdated = 0;
+    const styleIdByCode = new Map<string, string>();
+    const newStyles = [...byStyle].filter(([code]) => !lookup.styles.has(code));
+    for (const chunk of chunks(newStyles, 500)) {
+      const created = await tx
+        .insert(styles)
+        .values(
+          chunk.map(([code, group]) => {
+            const first = group[0]!;
+            return {
+              tenantId: auth.tenantId,
+              code,
+              name: first.name,
+              brand: first.brand,
+              category: first.category,
+              priceMinor: group.find((g) => g.priceMinor !== undefined)?.priceMinor,
+              ...(opts.currency ? { currency: opts.currency } : {}),
+            };
+          }),
+        )
+        .returning({ id: styles.id, code: styles.code });
+      for (const c of created) styleIdByCode.set(c.code, c.id);
+      stylesCreated += created.length;
+    }
+    for (const [code, group] of byStyle) {
+      const existing = lookup.styles.get(code);
+      if (!existing) continue;
+      styleIdByCode.set(code, existing.id);
+      if (!opts.updateExisting) continue;
+      const first = group[0]!;
+      const price = group.find((g) => g.priceMinor !== undefined)?.priceMinor;
+      await tx
+        .update(styles)
+        .set({
+          name: first.name,
+          ...(first.brand !== undefined ? { brand: first.brand } : {}),
+          ...(first.category !== undefined ? { category: first.category } : {}),
+          ...(price !== undefined ? { priceMinor: price } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(styles.id, existing.id));
+      stylesUpdated++;
+    }
+
+    const variantIdBySku = new Map<string, string>();
+    let variantsExisting = 0;
+    const toCreate: ImportRow[] = [];
+    for (const r of rows) {
+      const existing = lookup.variants.get(r.sku);
+      if (existing) {
+        variantIdBySku.set(r.sku, existing.id);
+        variantsExisting++;
+        if (r.barcode && !existing.barcode) {
+          await tx
+            .update(variants)
+            .set({ barcode: r.barcode, updatedAt: new Date() })
+            .where(eq(variants.id, existing.id));
+        }
+      } else toCreate.push(r);
+    }
+    for (const chunk of chunks(toCreate, 1000)) {
+      const created = await tx
+        .insert(variants)
+        .values(
+          chunk.map((r) => ({
+            tenantId: auth.tenantId,
+            styleId: styleIdByCode.get(r.styleCode)!,
+            sku: r.sku,
+            color: r.color,
+            size: r.size,
+            width: r.width,
+            barcode: r.barcode,
+          })),
+        )
+        .returning({ id: variants.id, sku: variants.sku });
+      for (const c of created) variantIdBySku.set(c.sku, c.id);
+    }
+
+    const summary = {
+      rows: rows.length,
+      stylesCreated,
+      stylesUpdated,
+      variantsCreated: toCreate.length,
+      variantsExisting,
+    };
+    await this.audit.record(tx, auth.tenantId, {
+      actorId: auth.id,
+      action: 'catalog.imported',
+      entityType: 'import',
+      entityId: null,
+      after: { ...summary, styleCodes: [...byStyle.keys()].slice(0, 200) },
+      meta,
+    });
+    await this.outbox.publish(tx, auth.tenantId, {
+      topic: 'catalog.imported',
+      aggregateType: 'tenant',
+      aggregateId: auth.tenantId,
+      payload: { ...summary, styleIds: [...styleIdByCode.values()] },
+    });
+    return { ...summary, variantIdBySku };
+  }
 }
 
 function pick(row: object, keys: string[]): Record<string, unknown> {
@@ -508,4 +715,10 @@ function pick(row: object, keys: string[]): Record<string, unknown> {
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
 }

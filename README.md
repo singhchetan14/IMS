@@ -54,7 +54,8 @@ flowchart LR
 - **Tenant isolation in the database:** every row has a `tenant_id` and Postgres row-level
   security filters on it. The API connects as a role that cannot bypass it.
 - **Transactional outbox:** domain events are stored with the change and relayed later, so
-  no event is lost.
+  no event is lost. Set `OUTBOX_RELAY_ENABLED=true` to run the relay; it publishes every
+  shop's events in order through a locked-down `ims_relay` database role.
 
 More: [docs/architecture.md](docs/architecture.md) and the decision records in
 [docs/adr](docs/adr/README.md).
@@ -211,13 +212,13 @@ never commit secrets, real customer data or `.env` files.
 
 ## Roadmap
 
-| Phase          | Delivers                                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Foundations | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                         |
-| 1. Starter     | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT |
-| 2. Pilot       | Offline POS, card/QR payments, storefront and Orders API, one real shoe store live, external penetration test                               |
-| 3. Growth      | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                |
-| 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                              |
+| Phase          | Delivers                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations | Monorepo, CI, sign-in, tenants with row-level security, stock ledger and balances, audit log, self-hosting, backups                             |
+| 1. Starter     | Catalog with size grid, stock in/out, purchase orders and receiving, counts, online POS, owner dashboard, low-stock alerts, NPR and 13% VAT     |
+| 2. Pilot       | Offline POS, card/QR payments, storefront and Orders API, NATS JetStream event bus adapter, one real shoe store live, external penetration test |
+| 3. Growth      | Multiple outlets, transfers, auto-replenishment, in-store pickup, e-commerce and accounting sync, public API                                    |
+| 4. Enterprise  | Single sign-on, dedicated databases, approval chains, bins, advanced analytics                                                                  |
 
 Progress is tracked in GitHub issues and milestones.
 

@@ -45,6 +45,15 @@ export class DatabaseService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * Runs `fn` in a transaction with NO tenant context: row-level security then hides every
+   * tenant's rows. Only for calling vetted SECURITY DEFINER functions such as the outbox
+   * relay's platform.claim_outbox_batch.
+   */
+  async withoutTenant<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.transaction(fn, { isolationLevel: 'read committed' });
+  }
+
   /** Resolves an active tenant's id from its slug, before any tenant context exists. */
   async tenantIdBySlug(slug: string): Promise<string | null> {
     const result = await this.pool.query<{ id: string | null }>(
