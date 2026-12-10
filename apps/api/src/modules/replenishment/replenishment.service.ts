@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { assertLocationAllowed, filterByScope, scopeCondition } from '../../common/location-scope';
 import {
   type CreateDraftOrdersInput,
   DEFAULT_MAX,
@@ -144,7 +145,10 @@ export class ReplenishmentService implements OnModuleInit {
     filter: { locationId?: string; styleId?: string; limit: number },
   ): Promise<(ReorderRule & { variant: VariantSummary | null })[]> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
+      if (filter.locationId) assertLocationAllowed(auth, filter.locationId);
       const conditions: SQL[] = [eq(reorderRules.active, true)];
+      const scope = scopeCondition(auth, reorderRules.locationId);
+      if (scope) conditions.push(scope);
       if (filter.locationId) conditions.push(eq(reorderRules.locationId, filter.locationId));
       if (filter.styleId) {
         const vs = await this.catalog.styleVariantsInTx(tx, filter.styleId);
@@ -172,6 +176,7 @@ export class ReplenishmentService implements OnModuleInit {
   }
 
   async setRule(auth: AuthUser, input: SetRuleInput, meta: RequestMeta): Promise<ReorderRule> {
+    assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, async (tx) => {
       await this.catalog.assertActiveVariant(tx, input.variantId);
       await this.inventory.assertLocation(tx, input.locationId);
@@ -194,6 +199,7 @@ export class ReplenishmentService implements OnModuleInit {
     input: SetStyleRulesInput,
     meta: RequestMeta,
   ): Promise<ReorderRule[]> {
+    assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, async (tx) => {
       const vs = (await this.catalog.styleVariantsInTx(tx, input.styleId)).filter((v) => v.active);
       await this.inventory.assertLocation(tx, input.locationId);
@@ -228,6 +234,7 @@ export class ReplenishmentService implements OnModuleInit {
     locationId: string,
     meta: RequestMeta,
   ): Promise<void> {
+    assertLocationAllowed(auth, locationId, 'Reorder rule');
     await this.db.withTenant(auth.tenantId, async (tx) => {
       const [before] = await tx
         .update(reorderRules)
@@ -258,8 +265,12 @@ export class ReplenishmentService implements OnModuleInit {
     auth: AuthUser,
     filter: { locationId?: string; limit: number },
   ): Promise<{ items: LowStockItem[]; defaultRule: DefaultRule }> {
+    if (filter.locationId) assertLocationAllowed(auth, filter.locationId);
     return this.db.withTenant(auth.tenantId, async (tx) => ({
-      items: (await this.lowStockInTx(tx, filter)).slice(0, filter.limit),
+      items: filterByScope(auth, await this.lowStockInTx(tx, filter), (i) => i.locationId).slice(
+        0,
+        filter.limit,
+      ),
       defaultRule: await this.defaultInTx(tx),
     }));
   }
@@ -340,8 +351,13 @@ export class ReplenishmentService implements OnModuleInit {
     input: CreateDraftOrdersInput,
     meta: RequestMeta,
   ): Promise<DraftOrdersResult> {
+    if (input.locationId) assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, async (tx) => {
-      let items = await this.lowStockInTx(tx, { locationId: input.locationId });
+      let items = filterByScope(
+        auth,
+        await this.lowStockInTx(tx, { locationId: input.locationId }),
+        (i) => i.locationId,
+      );
       if (input.variantIds) {
         const wanted = new Set(input.variantIds);
         items = items.filter((i) => wanted.has(i.variantId));

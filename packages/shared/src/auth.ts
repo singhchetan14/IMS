@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLES } from './permissions.js';
+import { requiresLocationScope, ROLES } from './permissions.js';
 
 /** Tenant slugs are used in sign-in and URLs: lowercase letters, digits and hyphens. */
 export const tenantSlugSchema = z
@@ -34,12 +34,30 @@ export const loginSchema = z.strictObject({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const createUserSchema = z.strictObject({
-  name: z.string().trim().min(1).max(120),
-  email: emailSchema,
-  password: passwordSchema,
-  roles: z.array(z.enum(ROLES)).min(1),
-});
+export const createUserSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(120),
+    email: emailSchema,
+    password: passwordSchema,
+    roles: z.array(z.enum(ROLES)).min(1),
+    /**
+     * Outlets this user may work in. Omit (or null) for access to every location. Required for
+     * users whose only roles are store roles (store manager, cashier).
+     */
+    locationIds: z.array(z.uuid()).min(1).max(100).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (requiresLocationScope(value.roles) && !value.locationIds?.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['locationIds'],
+        message: 'Choose at least one outlet for store staff',
+      });
+    }
+    if (value.locationIds && new Set(value.locationIds).size !== value.locationIds.length) {
+      ctx.addIssue({ code: 'custom', path: ['locationIds'], message: 'Duplicate outlet' });
+    }
+  });
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 export interface SessionUser {
@@ -49,6 +67,8 @@ export interface SessionUser {
   name: string;
   email: string;
   roles: (typeof ROLES)[number][];
+  /** Outlets this user may work in; null means every location. */
+  locationIds: string[] | null;
 }
 
 /** Owner or admin edits a staff member. Roles replace the current set. */
@@ -56,8 +76,17 @@ export const updateUserSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(120).optional(),
     roles: z.array(z.enum(ROLES)).min(1).max(ROLES.length).optional(),
+    /** Replaces the outlets; null gives access to every location (not allowed for store-only roles). */
+    locationIds: z.array(z.uuid()).min(1).max(100).nullable().optional(),
   })
-  .refine((v) => v.name !== undefined || v.roles !== undefined, 'Nothing to change');
+  .refine(
+    (v) => v.name !== undefined || v.roles !== undefined || v.locationIds !== undefined,
+    'Nothing to change',
+  )
+  .refine((v) => !v.locationIds || new Set(v.locationIds).size === v.locationIds.length, {
+    message: 'Duplicate outlet',
+    path: ['locationIds'],
+  });
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
 export const changePasswordSchema = z.strictObject({

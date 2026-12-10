@@ -21,6 +21,8 @@ export const sessionUserSchema = z.object({
   name: z.string(),
   email: z.email(),
   roles: z.array(z.enum(ROLES)),
+  /** Outlets the user is limited to; null means every location. */
+  locationIds: z.array(id).nullable(),
 });
 
 export const locationSchema = z.object({

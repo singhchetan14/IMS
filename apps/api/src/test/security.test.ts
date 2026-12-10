@@ -225,7 +225,7 @@ describe('security invariants (HTTP)', () => {
     const email = `cashier-${Date.now()}@example.com`;
     const password = 'cashier password long enough';
     await post(shop, '/v1/users')
-      .send({ name: 'C', email, password, roles: ['cashier'] })
+      .send({ name: 'C', email, password, roles: ['cashier'], locationIds: [shop.locationId] })
       .expect(201);
     const cashier = request.agent(app.getHttpServer());
     await cashier

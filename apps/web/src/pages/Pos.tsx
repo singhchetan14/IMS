@@ -59,20 +59,21 @@ export function Pos() {
   const locationId = chosenLocationId || defaultStore?.id || '';
   const locationName = locations.data?.items.find((l) => l.id === locationId)?.name ?? null;
   const tenantId = user?.tenantId ?? '';
+  const scope = user?.locationIds ?? null;
 
   // The till's catalog and stock, kept on the device for selling without internet.
   const snapshot = useQuery({
-    queryKey: ['pos-snapshot', tenantId, locationId],
+    queryKey: ['pos-snapshot', tenantId, locationId, scope],
     enabled: Boolean(tenantId && locationId),
     queryFn: async (): Promise<CatalogSnapshot | null> => {
       if (navigator.onLine) {
         try {
-          return await refreshSnapshot(api, tenantId, locationId);
+          return await refreshSnapshot(api, tenantId, locationId, scope);
         } catch {
           // Fall back to the copy on the device.
         }
       }
-      return (await readSnapshot(tenantId, locationId).catch(() => undefined)) ?? null;
+      return (await readSnapshot(tenantId, locationId, scope).catch(() => undefined)) ?? null;
     },
     refetchInterval: 5 * 60_000,
     retry: false,

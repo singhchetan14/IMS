@@ -61,6 +61,7 @@ describe('password policy at sign-up and when adding staff', () => {
         email: 'c@example.com',
         password: 'scandinavian',
         roles: ['cashier'],
+        locationIds: [shop.locationId],
       })
       .expect(400);
     expect(res.body.error.code).toBe('VALIDATION_FAILED');

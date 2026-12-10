@@ -4,6 +4,7 @@ import type { CreateLocationInput, RecordMovementInput, StockBalance } from '@im
 import { and, asc, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import type { AuthUser, RequestMeta } from '../../common/auth-context';
 import { AppError, notFound } from '../../common/errors';
+import { assertLocationAllowed, scopeCondition } from '../../common/location-scope';
 import { DatabaseService, type Tx } from '../../db/database.service';
 import { AuditService, canonicalJson } from '../audit';
 import { CatalogService, type VariantSummary } from '../catalog';
@@ -106,7 +107,11 @@ export class InventoryService {
 
   async listLocations(auth: AuthUser): Promise<Location[]> {
     return this.db.withTenant(auth.tenantId, (tx) =>
-      tx.select().from(locations).orderBy(asc(locations.code)),
+      tx
+        .select()
+        .from(locations)
+        .where(scopeCondition(auth, locations.id))
+        .orderBy(asc(locations.code)),
     );
   }
 
@@ -116,6 +121,9 @@ export class InventoryService {
     idempotencyKey: string,
     meta: RequestMeta,
   ): Promise<MovementResult> {
+    // Direct stock changes are limited to the user's outlets. Other modules that call
+    // recordMovementInTx check scope on their own documents (sale, receipt, count, transfer).
+    assertLocationAllowed(auth, input.locationId);
     return this.db.withTenant(auth.tenantId, (tx) =>
       this.recordMovementInTx(tx, auth, input, idempotencyKey, meta),
     );
@@ -266,12 +274,17 @@ export class InventoryService {
   /** Public API for other modules: the latest stock movements. */
   async recentMovementsInTx(
     tx: Tx,
-    opts: { limit: number; locationId?: string },
+    opts: { limit: number; locationId?: string; locationIds?: string[] | null },
   ): Promise<StockMovement[]> {
     return tx
       .select()
       .from(stockMovements)
-      .where(opts.locationId ? eq(stockMovements.locationId, opts.locationId) : undefined)
+      .where(
+        and(
+          opts.locationId ? eq(stockMovements.locationId, opts.locationId) : undefined,
+          scopeCondition({ locationIds: opts.locationIds ?? null }, stockMovements.locationId),
+        ),
+      )
       .orderBy(desc(stockMovements.seq))
       .limit(opts.limit);
   }
@@ -330,12 +343,30 @@ export class InventoryService {
     return loc ?? null;
   }
 
+  /**
+   * Of the given location ids, those that exist in the caller's tenant and lie inside the
+   * caller's own outlet scope. Used to validate a user's assigned outlets (#27).
+   */
+  async knownLocationIds(auth: AuthUser, ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    return this.db.withTenant(auth.tenantId, async (tx) => {
+      const rows = await tx
+        .select({ id: locations.id })
+        .from(locations)
+        .where(and(inArray(locations.id, [...ids]), scopeCondition(auth, locations.id)));
+      return rows.map((r) => r.id);
+    });
+  }
+
   async listBalances(
     auth: AuthUser,
     filter: { locationId?: string; variantId?: string; limit: number },
   ): Promise<BalanceRow[]> {
     return this.db.withTenant(auth.tenantId, async (tx) => {
+      if (filter.locationId) assertLocationAllowed(auth, filter.locationId);
       const conditions: SQL[] = [];
+      const scope = scopeCondition(auth, stockBalances.locationId);
+      if (scope) conditions.push(scope);
       if (filter.locationId) conditions.push(eq(stockBalances.locationId, filter.locationId));
       if (filter.variantId) conditions.push(eq(stockBalances.variantId, filter.variantId));
       const rows = await tx
@@ -357,7 +388,10 @@ export class InventoryService {
     filter: { locationId?: string; variantId?: string; beforeSeq?: number; limit: number },
   ): Promise<StockMovement[]> {
     return this.db.withTenant(auth.tenantId, (tx) => {
+      if (filter.locationId) assertLocationAllowed(auth, filter.locationId);
       const conditions: SQL[] = [];
+      const scope = scopeCondition(auth, stockMovements.locationId);
+      if (scope) conditions.push(scope);
       if (filter.locationId) conditions.push(eq(stockMovements.locationId, filter.locationId));
       if (filter.variantId) conditions.push(eq(stockMovements.variantId, filter.variantId));
       if (filter.beforeSeq) conditions.push(lt(stockMovements.seq, filter.beforeSeq));

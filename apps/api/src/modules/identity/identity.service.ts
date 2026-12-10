@@ -6,6 +6,7 @@ import {
   type Permission,
   type Role,
   ROLE_PERMISSIONS,
+  requiresLocationScope,
   ROLES,
   type SessionUser,
   type UpdateUserInput,
@@ -355,7 +356,7 @@ export class IdentityService {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       await this.lockActiveOwners(tx);
       const target = await this.lockUser(tx, userId);
-      const before = { name: target.name, roles: target.roles };
+      const before = { name: target.name, roles: target.roles, locationIds: target.locationIds };
       let roles = target.roles as Role[];
       if (input.roles) {
         const next = [...new Set(input.roles)].sort() as Role[];
@@ -374,20 +375,35 @@ export class IdentityService {
       }
       const name = input.name ?? target.name;
       const rolesChanged = roles.join() !== (target.roles as Role[]).join();
+      const locationIds =
+        input.locationIds !== undefined ? input.locationIds : (target.locationIds ?? null);
+      // Store-only staff must stay tied to at least one outlet (#27).
+      if (requiresLocationScope(roles) && !locationIds?.length) {
+        throw new AppError('VALIDATION_FAILED', 'Choose at least one outlet for store staff', 400, [
+          { path: 'locationIds', message: 'Choose at least one outlet for store staff' },
+        ]);
+      }
+      const scopeChanged =
+        JSON.stringify(locationIds ?? null) !== JSON.stringify(target.locationIds ?? null);
+      if (scopeChanged && target.id === auth.id) {
+        throw forbidden('You cannot change your own outlets');
+      }
       const [updated] = await tx
         .update(users)
-        .set({ name, roles, updatedAt: new Date() })
+        .set({ name, roles, locationIds, updatedAt: new Date() })
         .where(eq(users.id, target.id))
         .returning();
       if (!updated) throw notFound('User');
-      if (rolesChanged) await this.sessions.bumpVersionInTx(tx, auth.tenantId, target.id);
+      if (rolesChanged || scopeChanged) {
+        await this.sessions.bumpVersionInTx(tx, auth.tenantId, target.id);
+      }
       await this.audit.record(tx, auth.tenantId, {
         actorId: auth.id,
         action: 'user.updated',
         entityType: 'user',
         entityId: target.id,
         before,
-        after: { name: updated.name, roles: updated.roles },
+        after: { name: updated.name, roles: updated.roles, locationIds: updated.locationIds },
         meta,
       });
       return this.staffMemberInTx(tx, updated, auth.tenantSlug);
@@ -563,6 +579,7 @@ export class IdentityService {
           name: input.name,
           passwordHash,
           roles: input.roles,
+          locationIds: input.locationIds ?? null,
         })
         .returning();
       if (!created) throw new AppError('INTERNAL', 'User was not created', 500);
@@ -571,7 +588,12 @@ export class IdentityService {
         action: 'user.created',
         entityType: 'user',
         entityId: created.id,
-        after: { email: created.email, name: created.name, roles: created.roles },
+        after: {
+          email: created.email,
+          name: created.name,
+          roles: created.roles,
+          locationIds: created.locationIds,
+        },
         meta,
       });
       return toSessionUser(created, auth.tenantSlug);
@@ -612,7 +634,14 @@ export class IdentityService {
 }
 
 function toSessionUser(
-  u: { id: string; tenantId: string; name: string; email: string; roles: string[] },
+  u: {
+    id: string;
+    tenantId: string;
+    name: string;
+    email: string;
+    roles: string[];
+    locationIds?: string[] | null;
+  },
   tenantSlug: string,
 ): SessionUser {
   return {
@@ -622,6 +651,7 @@ function toSessionUser(
     name: u.name,
     email: u.email,
     roles: u.roles as Role[],
+    locationIds: u.locationIds ?? null,
   };
 }
 
@@ -641,5 +671,11 @@ function toStaffMember(u: UserRow, tenantSlug: string, mfaEnabledAt: Date | null
 }
 
 export function toAuthUser(u: SessionUser): AuthUser {
-  return { id: u.id, tenantId: u.tenantId, tenantSlug: u.tenantSlug, roles: u.roles };
+  return {
+    id: u.id,
+    tenantId: u.tenantId,
+    tenantSlug: u.tenantSlug,
+    roles: u.roles,
+    locationIds: u.locationIds,
+  };
 }

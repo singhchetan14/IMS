@@ -1,4 +1,4 @@
-import type { StockBalance } from '@ims/shared';
+import { locationAllowed, type StockBalance } from '@ims/shared';
 import type { ApiClient, Style, VariantSummary } from '../api';
 import { qs } from '../api';
 import { offlineDb, type CatalogSnapshot } from './db';
@@ -6,12 +6,20 @@ import { offlineDb, type CatalogSnapshot } from './db';
 const STYLE_LIMIT = 200;
 const BALANCE_LIMIT = 500;
 
-/** Downloads the till's catalog and stock for one location and keeps it on the device. */
+/**
+ * Downloads the till's catalog and stock for one location and keeps it on the device.
+ * `scope` is the signed-in user's outlets (null = every location): a store user's device
+ * never downloads, or reads back, stock for an outlet they are not assigned to (#27).
+ */
 export async function refreshSnapshot(
   api: ApiClient,
   tenantId: string,
   locationId: string,
+  scope: readonly string[] | null = null,
 ): Promise<CatalogSnapshot> {
+  if (!locationAllowed(scope, locationId)) {
+    throw new Error('This outlet is not one of yours.');
+  }
   const [styles, balances] = await Promise.all([
     api.get<{ items: Style[] }>(`/v1/catalog/styles${qs({ limit: STYLE_LIMIT })}`),
     api.get<{ items: StockBalance[] }>(
@@ -35,7 +43,9 @@ export async function refreshSnapshot(
 export async function readSnapshot(
   tenantId: string,
   locationId: string,
+  scope: readonly string[] | null = null,
 ): Promise<CatalogSnapshot | undefined> {
+  if (!locationAllowed(scope, locationId)) return undefined;
   const db = await offlineDb();
   return db.get('snapshots', `${tenantId}:${locationId}`);
 }

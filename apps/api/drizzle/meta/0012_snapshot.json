@@ -1,6 +1,6 @@
 {
-  "id": "bd0f38c3-79a6-46c9-83e7-f750aa978d5d",
-  "prevId": "be242232-ba5f-4ced-a134-130cef42226e",
+  "id": "768bbf76-b346-4459-bcde-1a36c369ff6b",
+  "prevId": "47938fc6-f99f-4c53-af66-bf0c1ae791e7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -879,6 +879,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "location_ids": {
+          "name": "location_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
         },
         "active": {
           "name": "active",

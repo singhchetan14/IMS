@@ -43,7 +43,16 @@ function verify(agent: Agent, body: Record<string, string>) {
 async function addStaff(shop: Shop, email: string, roles: string[]) {
   const password = `${email} long password`;
   const res = await post(shop, '/v1/users')
-    .send({ name: email.split('@')[0], email, password, roles })
+    .send({
+      name: email.split('@')[0],
+      email,
+      password,
+      roles,
+      // Store-only roles must be assigned to at least one outlet (#27).
+      ...(roles.every((r) => r === 'cashier' || r === 'store_manager')
+        ? { locationIds: [shop.locationId] }
+        : {}),
+    })
     .expect(201);
   return { id: res.body.user.id as string, email, password };
 }

@@ -1,3 +1,4 @@
+import { isLocationAllowed } from '../../common/location-scope';
 import { Injectable } from '@nestjs/common';
 import {
   hasPermission,
@@ -113,7 +114,7 @@ export class CatalogImportService {
     return this.db.withTenant(auth.tenantId, async (tx) => {
       if (stockRows.length && input.locationId) {
         const loc = await this.inventory.findLocationInTx(tx, input.locationId);
-        if (!loc) throw notFound('Location');
+        if (!loc || !isLocationAllowed(auth, loc.id)) throw notFound('Location');
       }
       const result = await this.catalog.importInTx(
         tx,

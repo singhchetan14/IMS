@@ -10,6 +10,7 @@ import {
 } from '@ims/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth-context';
+import { assertLocationAllowed } from '../../common/location-scope';
 import { DatabaseService, type Tx } from '../../db/database.service';
 
 /** Dates in reports are Nepali calendar days (NPT, UTC+05:45). */
@@ -71,7 +72,7 @@ export class ReportsService {
     const from = sql`(${q.from}::date::timestamp at time zone ${NEPAL_TZ})`;
     // `to` is inclusive: the period ends at the start of the next Nepali day.
     const to = sql`((${q.to}::date + 1)::timestamp at time zone ${NEPAL_TZ})`;
-    const location = q.locationId ? sql`and m.location_id = ${q.locationId}` : sql``;
+    const location = locationFilter(auth, q.locationId, sql`m.location_id`);
     const group = GROUPS[q.groupBy];
 
     return this.snapshot(auth, async (tx) => {
@@ -131,7 +132,7 @@ export class ReportsService {
   ): Promise<{ asOf: string; rows: AgingRow[]; totals: Record<AgingBucket, number> }> {
     const asOf = q.asOf ?? nepalToday();
     const end = sql`((${asOf}::date + 1)::timestamp at time zone ${NEPAL_TZ})`;
-    const location = q.locationId ? sql`and b.location_id = ${q.locationId}` : sql``;
+    const location = locationFilter(auth, q.locationId, sql`b.location_id`);
     return this.snapshot(auth, async (tx) => {
       const result = await tx.execute<{
         variant_id: string;
@@ -195,7 +196,7 @@ export class ReportsService {
    * the classic shoe-shop problem, since a customer who needs a 42 will not buy a 45.
    */
   async brokenSizeRuns(auth: AuthUser, q: BrokenSizeRunsQuery): Promise<BrokenRunRow[]> {
-    const location = q.locationId ? sql`and b.location_id = ${q.locationId}` : sql``;
+    const location = locationFilter(auth, q.locationId, sql`b.location_id`);
     return this.snapshot(auth, async (tx) => {
       const result = await tx.execute<{
         style_id: string;
@@ -254,6 +255,23 @@ export class ReportsService {
       );
     });
   }
+}
+
+/**
+ * The `and ...` clause that limits a report to one location, or to the outlets a store-scoped
+ * user may see (#27). An explicit location outside the scope answers 404.
+ */
+function locationFilter(auth: AuthUser, locationId: string | undefined, column: SQL): SQL {
+  if (locationId) {
+    assertLocationAllowed(auth, locationId);
+    return sql`and ${column} = ${locationId}`;
+  }
+  if (!auth.locationIds) return sql``;
+  if (auth.locationIds.length === 0) return sql`and false`;
+  return sql`and ${column} in (${sql.join(
+    auth.locationIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )})`;
 }
 
 const GROUPS: Record<

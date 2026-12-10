@@ -7,6 +7,8 @@ export interface AuthUser {
   tenantId: string;
   tenantSlug: string;
   roles: Role[];
+  /** Outlets this user may work in; null = every location. */
+  locationIds: string[] | null;
   /** Session version the access token was issued for; older tokens are rejected. */
   sessionVersion?: number;
 }
