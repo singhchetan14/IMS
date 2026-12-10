@@ -3,6 +3,7 @@
 #   docker build -f apps/api/Dockerfile -t ims-api .
 # Run the API:        docker run ims-api
 # Run migrations:     docker run ims-api node dist/db/migrate.js
+# Demo data:          docker run -e SEED_OWNER_PASSWORD=... ims-api node dist/db/seed.js
 
 ARG NODE_VERSION=24
 

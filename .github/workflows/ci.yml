@@ -34,6 +34,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      - name: OpenAPI contract is up to date
+        run: |
+          pnpm --filter @ims/api openapi
+          git diff --exit-code -- docs/openapi.json || {
+            echo "::error::docs/openapi.json is out of date. Run 'pnpm --filter @ims/api openapi' and commit it."
+            exit 1
+          }
 
   test:
     name: Tests (Postgres 18)
@@ -83,7 +90,7 @@ jobs:
       - run: pnpm build
 
   docker:
-    name: Docker image (API)
+    name: Docker images (API and web)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -96,8 +103,25 @@ jobs:
           push: false
           load: true
           tags: ims-api:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
       - name: Smoke test the image
         run: |
           docker run --rm --entrypoint node ims-api:ci -e "require('./dist/config/env'); console.log('ok')"
+      - name: Build the web image (Caddy + static app)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: ims-web:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Smoke test the web image
+        run: |
+          docker run -d --name web -e API_UPSTREAM=127.0.0.1:9 -p 8080:80 ims-web:ci
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8080/ | grep -i '^content-security-policy'
+          curl -fsS -o /dev/null http://127.0.0.1:8080/stock
+          docker rm -f web

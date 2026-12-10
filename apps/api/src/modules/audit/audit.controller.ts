@@ -1,13 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common';
+import { listAuditEventsQuerySchema } from '@ims/shared';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser, RequirePermissions } from '../../common/auth-context';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { AuditService } from './audit.service';
 
-const listQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-  afterSeq: z.coerce.number().int().min(0).optional(),
-});
+const listQuery = listAuditEventsQuerySchema;
 
 @Controller('v1/audit')
 export class AuditController {
