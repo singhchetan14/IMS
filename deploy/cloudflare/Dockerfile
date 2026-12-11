@@ -28,5 +28,7 @@ COPY --from=build --chown=node:node /out ./
 COPY --chown=node:node deploy/cloudflare/start.sh /app/start.sh
 USER node
 EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=60s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 # node --init-free: start.sh execs node as PID 1; Cloudflare stops it with SIGTERM.
 CMD ["sh", "/app/start.sh"]
